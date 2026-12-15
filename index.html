@@ -237,7 +237,8 @@ let sb=null,recipes=[],shop=[],tag=null,cur=null,serv=4,editing=null,selMode=fal
 const CACHE_R='mr_recipes',CACHE_S='mr_shop';
 const lsGet=k=>{try{return JSON.parse(localStorage.getItem(k)||'null')}catch(e){return null}};
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
-function toast(t){const el=$('toast');el.textContent=t;el.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>el.hidden=true,2600)}
+function toast(t){const el=$('toast');el.textContent=t;el.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>el.hidden=true,6000)}
+const em=e=>(e&&(e.message||e.error_description||e.hint||e.code))||'unbekannt';
 const uid=p=>p+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 
 /* ---------- Mengen ---------- */
@@ -314,7 +315,7 @@ async function addSelected(){const f=serv/(cur.servings||4);
   const src={t:cur.title,r:cur.id,a:amtTxt(a,i.u)};
   if(ex){const n={...ex,a:ex.a+a,src:[...(ex.src||[]),src]};changed.push(n)}
   else changed.push({id:uid('s'),key,n:i.n,a,u:i.u||'',src:[src],done:false,t:Date.now()})}
- try{await putShop(changed);selMode=false;renderDetail();renderShop();toast(ks.length+' Zutat'+(ks.length>1?'en':'')+' auf der Einkaufsliste')}catch(e){toast('Speichern fehlgeschlagen – online?')}}
+ try{await putShop(changed);selMode=false;renderDetail();renderShop();toast(ks.length+' Zutat'+(ks.length>1?'en':'')+' auf der Einkaufsliste')}catch(e){toast('Speichern fehlgeschlagen: '+em(e))}}
 const norm=s=>String(s).toLowerCase().replace(/\s*[–-]\s*(döner|salat|soße|sauce|teig|dressing)$/,'').replace(/\s*\(.*?\)\s*/g,' ').trim();
 
 /* ---------- Einkaufsliste ---------- */
@@ -338,7 +339,7 @@ async function save(){const title=$('f-title').value.trim();if(!title){$('f-titl
   source:$('f-src').value.trim(),ingredients:$('f-ing').value.split('\n').filter(s=>s.trim()).map(parseIng),
   steps:$('f-steps').value.split('\n').map(s=>s.trim()).filter(Boolean),note:$('f-note').value.trim(),updated:Date.now()};
  $('save').disabled=true;
- try{await putRecipes([doc]);$('e').hidden=true;render();show(doc.id)}catch(e){toast('Speichern fehlgeschlagen – online?')}
+ try{await putRecipes([doc]);$('e').hidden=true;render();show(doc.id)}catch(e){toast('Speichern fehlgeschlagen: '+em(e))}
  $('save').disabled=false}
 
 /* ---------- Import / Export ---------- */
@@ -358,7 +359,7 @@ function preview(text){try{const list=validate(JSON.parse(text));pendingImport=l
  $('impPrev').hidden=false}
 async function doImport(){if(!pendingImport)return;const b=$('impGo');b.disabled=true;
  try{await putRecipes(pendingImport);toast(pendingImport.length+' Rezepte importiert');pendingImport=null;$('impPrev').hidden=true;$('impText').value='';$('m').hidden=true;render()}
- catch(e){toast('Import fehlgeschlagen – online?');b.disabled=false}}
+ catch(e){$('impPrev').insertAdjacentHTML('beforeend','<p style="color:var(--acc)">Import fehlgeschlagen: '+esc(em(e))+'</p>');b.disabled=false}}
 function doExport(){const data=JSON.stringify({format:'meine-rezepte',version:1,exported:new Date().toISOString(),recipes},null,1);
  const d=new Date(),name='rezepte-'+d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')+'.json';
  const file=new File([data],name,{type:'application/json'});
@@ -414,7 +415,7 @@ $('lform').addEventListener('submit',async e=>{e.preventDefault();$('lerr').text
 async function start(){$('login').hidden=true;$('app').hidden=false;
  recipes=lsGet(CACHE_R)||[];shop=lsGet(CACHE_S)||[];render();renderShop();
  if(recipes.length)$('sync').textContent='Wird aktualisiert …';
- try{await loadAll()}catch(e){$('sync').textContent=recipes.length?'Offline – zeige gespeicherte Rezepte.':'Keine Verbindung zur Datenbank.'}}
+ try{await loadAll()}catch(e){$('sync').textContent=(recipes.length?'Offline – zeige gespeicherte Rezepte. ':'Fehler beim Laden: ')+em(e)}}
 (async()=>{
  const C=window.APP_CONFIG||{};
  if(!window.supabase||!C.SUPABASE_URL||!C.SUPABASE_ANON_KEY||/DEIN/.test(C.SUPABASE_URL)){
