@@ -356,7 +356,7 @@ async function putShop(list){const {error}=await sb.from('shopping').upsert(list
 async function delShop(ids){if(!ids.length)return;const {error}=await sb.from('shopping').delete().in('id',ids);if(error)throw error;shop=shop.filter(x=>!ids.includes(x.id));lsSet(CACHE_S,shop)}
 
 /* ---------- Rezeptliste ---------- */
-function allTags(){const c={};recipes.forEach(r=>(r.tags||[]).forEach(t=>c[t]=(c[t]||0)+1));return Object.keys(c).sort((a,b)=>c[b]-c[a]||a.localeCompare(b,'de'))}
+function allTags(){const c={};recipes.forEach(r=>(r.tags||[]).forEach(t=>c[t]=(c[t]||0)+1));return Object.keys(c).sort((a,b)=>a.localeCompare(b,'de'))}
 function renderTags(){$('tags').innerHTML=['<button class="chip'+(tag?'':' on')+'" data-t="">Alle</button>'].concat(allTags().map(x=>'<button class="chip'+(x===tag?' on':'')+'" data-t="'+esc(x)+'">'+esc(x)+'</button>')).join('')}
 function mins(t){t=String(t||'').toLowerCase().replace(/,/g,'.');const m=t.match(/(\d+(?:\.\d+)?)\s*(std|stunde|h\b|min)/);if(!m)return Infinity;
  let v=0;const re=/(\d+(?:\.\d+)?)\s*(?:[-–]\s*\d+(?:\.\d+)?\s*)?(std|stunde|h\b|min)/g;let x,first=true;const head=t.split('(')[0];
