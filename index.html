@@ -68,7 +68,7 @@ header .acts{display:flex;gap:8px;flex:none}
 #sort option{color:#18201c}
 .chip{flex:none;min-height:36px;border-radius:99px;padding:0 14px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.3);color:#fff;font-size:14px}
 .chip.on{background:#fff;color:var(--g);font-weight:600}
-main.wrap{padding-top:18px;padding-bottom:calc(130px + env(safe-area-inset-bottom))}
+main.wrap{padding-top:18px;padding-bottom:calc(130px + var(--tp,0px) + env(safe-area-inset-bottom))}
 #list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));gap:12px}
 .rc{display:block;text-align:start;height:auto;padding:16px;border-radius:16px;background:var(--card);border:1px solid var(--line)}
 .rc h2{font-size:21px;margin-bottom:6px}
@@ -162,7 +162,7 @@ nav .n{display:inline-block;min-width:22px;padding:0 6px;border-radius:99px;back
 .bar .sp{flex:1}
 .bar button{white-space:nowrap;padding:0 12px}
 #topcover{position:fixed;left:0;right:0;top:0;height:env(safe-area-inset-top);background:var(--bg);z-index:30;pointer-events:none}
-.wrap.vb{padding-bottom:calc(130px + env(safe-area-inset-bottom))}
+.wrap.vb{padding-bottom:calc(130px + var(--tp,0px) + env(safe-area-inset-bottom))}
 #d h1{font-size:clamp(30px,6vw,44px);margin:22px 0 8px}
 #dm a{color:var(--acc)}
 .scale{display:flex;align-items:center;gap:12px;margin:22px 0;padding:12px 16px;border-radius:16px;background:var(--g);color:#fff}
@@ -192,6 +192,7 @@ nav .n{display:inline-block;min-width:22px;padding:0 6px;border-radius:99px;back
   <h1 id="dt"></h1>
   <div class="muted" id="dm"></div>
   <div id="dtags"></div>
+  <button id="wakeBtn" class="wake" aria-pressed="false">🔆 Bildschirm anlassen: aus</button>
   <div class="scale"><button id="minus" aria-label="Weniger Portionen">−</button><b id="sv"></b><span>Portionen</span><button id="plus" aria-label="Mehr Portionen">+</button><button class="rs" id="reset">Original</button></div>
   <div class="cols">
    <div><div class="ih"><h2>Zutaten</h2><button id="selStart">🛒 Auf Liste</button></div><ul id="ing"></ul></div>
@@ -260,9 +261,28 @@ label small{font-weight:400;color:var(--mut);display:block}
 </section>
 
 <style>
-#toast{position:fixed;left:50%;bottom:calc(80px + var(--sb));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;z-index:20;max-width:90vw;font-size:15px}
+#toast{position:fixed;left:50%;top:calc(70px + env(safe-area-inset-top));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;z-index:20;max-width:90vw;font-size:15px}
 </style>
 <div id="sheet" hidden><div id="sheetIn"></div></div>
+<style>
+.tm{display:inline;min-height:0;padding:1px 8px;border-radius:99px;border:1px solid var(--acc);background:light-dark(#fdeeea,#3a201b);color:var(--acc);font-weight:600;font-size:15px;white-space:nowrap;cursor:pointer}
+.wake{margin-top:14px;font-size:14px;min-height:38px}
+.wake[aria-pressed=true]{background:var(--g);border-color:var(--g);color:#fff}
+#timers{position:fixed;right:12px;left:12px;bottom:calc(72px + env(safe-area-inset-bottom));z-index:12;display:flex;flex-direction:column;align-items:flex-end;gap:8px;pointer-events:none}
+.tw{pointer-events:auto;display:flex;align-items:center;gap:10px;max-width:340px;width:100%;padding:8px 8px 8px 14px;border-radius:16px;background:var(--g);color:#fff;box-shadow:0 6px 20px rgba(0,0,0,.25)}
+.tw .l{flex:1;font-size:13px;line-height:1.25;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical}
+.tw .l{font-weight:600}.tw .l b{display:block;font-size:11px;opacity:.75;font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tw .c{font:700 22px/1 Inter,sans-serif;font-variant-numeric:tabular-nums}
+.tw button{min-height:38px;width:38px;padding:0;border:0;background:rgba(255,255,255,.18);color:#fff;font-size:16px;flex:none}
+.tw.done{background:var(--acc);animation:pulse 1s infinite}
+@keyframes pulse{50%{transform:scale(1.03)}}
+.tset{display:flex;align-items:center;gap:10px;margin:12px 0}
+.tset input{width:5em;text-align:center;font-size:22px;font-weight:700;min-height:48px;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+.tset button{width:48px;font-size:22px;padding:0}
+#sheet label{margin:8px 0 4px}
+#sheet input.lab{width:100%;min-height:44px;border:1px solid var(--line);border-radius:12px;padding:0 12px;background:var(--card)}
+</style>
+<div id="timers"></div>
 <div id="toast" hidden></div>
 <div id="topcover"></div>
 
@@ -303,9 +323,17 @@ function parseIng(line){let s=line.trim(),a=null,u='';const m=s.match(AMT);
  return{a,u,n:s}}
 const amtTxt=(a,u)=>(a!=null?fmt(a,u):'')+(u?(a!=null?' ':'')+u:'');
 const ingTxt=i=>[amtTxt(i.a,i.u),i.n].filter(Boolean).join(' ');
-function stepHtml(t,f){return esc(t).replace(/\[([^\]]+)\]/g,(_,inner)=>{const m=inner.match(AMT);
+function qHtml(inner,f){inner=esc(inner);const m=inner.match(AMT);
  if(!m)return'<span class="q">'+inner+'</span>';const n=num(m[1]),rest=inner.slice(m[0].length);
- const u=(rest.match(UNIT)||[])[1]||'';return'<span class="q">'+esc(fmt(mul(n,f),u))+(rest?' '+rest:'')+'</span>'})}
+ const u=(rest.match(UNIT)||[])[1]||'';return'<span class="q">'+esc(fmt(mul(n,f),u))+(rest?' '+rest:'')+'</span>'}
+const TIME=/(\d+(?:[.,]\d+)?)(?:\s*(?:[-–]|bis)\s*(\d+(?:[.,]\d+)?))?\s*(Minuten|Minute|Min\.?|Stunden|Stunde|Std\.?)(?![a-zäöüß])/gi;
+function stepHtml(t,f,k){const plain=t.replace(/\[([^\]]+)\]/g,'$1');
+ return t.split(/(\[[^\]]+\])/).map(part=>{if(/^\[[^\]]+\]$/.test(part))return qHtml(part.slice(1,-1),f);
+  return esc(part).replace(TIME,(all,a,b,u)=>{const mul_=/^(Std|Stunde)/i.test(u)?3600:60,sec=Math.round(parseFloat(a.replace(',','.'))*mul_);
+   const P=plain.replace(/\b(ca|Min|Std|Gr|evtl|bzw|z|B|Pck|Msp|Stk|max|min)\./g,'$1\u2024'),sent=(P.split(/(?<=[.!?])\s+/).find(x=>x.includes(all.replace(/\./g,'\u2024'))||x.includes(a+' '))||P).replace(/\u2024/g,'.').replace(/\s+/g,' ').trim();
+   const ix=sent.indexOf(all),pre=ix<0?[]:sent.slice(0,ix).split(/\s+/).filter(Boolean).slice(-4),post=ix<0?[]:sent.slice(ix+all.length).split(/\s+/).filter(Boolean).slice(0,3);
+   let lab=ix<0?sent:(pre.length===4?'… ':'')+pre.join(' ')+' '+all+' '+post.join(' ');lab=lab.replace(/[,;.]\s*$/,'').replace(/\s+/g,' ').trim();
+   return '<button class="tm" data-sec="'+sec+'" data-lab="'+esc(lab)+'">⏱ '+all+'</button>'})}).join('')}
 
 /* ---------- Daten ---------- */
 async function loadAll(){
@@ -354,7 +382,7 @@ function renderDetail(){const r=cur,f=serv/(r.servings||4);
  $('dtags').innerHTML=(r.tags||[]).map(t=>'<span class="tg">'+esc(t)+'</span>').join('');
  $('sv').textContent=serv;
  $('ing').innerHTML=(r.ingredients||[]).map((i,k)=>'<li>'+(selMode?'<input type="checkbox" data-k="'+k+'" aria-label="'+esc(i.n)+'">':'')+'<span class="am">'+esc(amtTxt(mul(i.a,f),i.u))+'</span><span>'+esc(i.n)+'</span></li>').join('');
- $('steps').innerHTML=(r.steps||[]).map(s=>'<li>'+stepHtml(s,f)+'</li>').join('');
+ $('steps').innerHTML=(r.steps||[]).map((s,k)=>'<li>'+stepHtml(s,f,k)+'</li>').join('');
  $('dn').hidden=!r.note;$('dn').textContent=r.note||'';
  $('selbar').hidden=!selMode;$('selStart').hidden=selMode}
 async function addSelected(){const f=serv/(cur.servings||4);
@@ -440,6 +468,52 @@ function doExport(){const data=JSON.stringify({format:'meine-rezepte',version:1,
  if(navigator.canShare&&navigator.canShare({files:[file]})){navigator.share({files:[file],title:name}).catch(()=>{});return}
  const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
 
+/* ---------- Timer ---------- */
+let timers=lsGet('mr_timers')||[],actx=null,wakeWanted=false,wakeLock=null,ringIv=null;
+const saveT=()=>lsSet('mr_timers',timers);
+const isIOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1),isAndroid=/Android/i.test(navigator.userAgent);
+function audio(){try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();actx.resume()}catch(e){}}
+function beep(){if(!actx)return;try{const t=actx.currentTime;[0,.25,.5].forEach(d=>{const o=actx.createOscillator(),g=actx.createGain();o.frequency.value=880;g.gain.setValueAtTime(.001,t+d);g.gain.exponentialRampToValueAtTime(.4,t+d+.02);g.gain.exponentialRampToValueAtTime(.001,t+d+.2);o.connect(g).connect(actx.destination);o.start(t+d);o.stop(t+d+.22)})}catch(e){}}
+const mmss=s=>{s=Math.max(0,Math.ceil(s));const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return (h?h+':'+String(m).padStart(2,'0'):m)+':'+String(x).padStart(2,'0')};
+function left(t){return t.paused!=null?t.paused:(t.end-Date.now())/1000}
+function renderTimers(){const now=Date.now();document.documentElement.style.setProperty('--tp',(timers.length*66)+'px');
+ $('timers').innerHTML=timers.map(t=>{const l=left(t),done=l<=0;
+  return '<div class="tw'+(done?' done':'')+'"><div class="l">'+esc(t.lab.replace(/^… /,''))+'<b>'+esc(t.rec||'')+'</b></div><span class="c">'+(done?'Fertig!':mmss(l))+'</span>'+
+  (done?'':'<button data-tp="'+t.id+'" aria-label="Pause">'+(t.paused!=null?'▶':'⏸')+'</button>')+'<button data-tx="'+t.id+'" aria-label="Timer beenden">✕</button></div>'}).join('');
+ const ringing=timers.some(t=>left(t)<=0);
+ if(ringing&&!ringIv){beep();ringIv=setInterval(()=>{beep();try{navigator.vibrate&&navigator.vibrate([300,150,300])}catch(e){}},1500)}
+ if(!ringing&&ringIv){clearInterval(ringIv);ringIv=null}
+ updateWake()}
+setInterval(()=>{if(timers.length)renderTimers()},500);
+$('timers').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.tx){timers=timers.filter(t=>t.id!==b.dataset.tx)}
+ else if(b.dataset.tp){const t=timers.find(x=>x.id===b.dataset.tp);if(t.paused!=null){t.end=Date.now()+t.paused*1000;t.paused=null}else t.paused=left(t)}
+ saveT();renderTimers()});
+async function updateWake(){const want=wakeWanted||timers.some(t=>t.paused==null&&left(t)>-600);
+ try{if(want&&!wakeLock&&navigator.wakeLock&&!document.hidden){wakeLock=await navigator.wakeLock.request('screen');wakeLock.addEventListener('release',()=>{wakeLock=null})}
+  if(!want&&wakeLock){await wakeLock.release();wakeLock=null}}catch(e){}}
+function setWake(on){wakeWanted=on;const b=$('wakeBtn');b.setAttribute('aria-pressed',on);b.textContent='🔆 Bildschirm anlassen: '+(on?'an':'aus');updateWake();
+ if(on&&!navigator.wakeLock)toast('Dein Browser unterstützt das leider nicht')}
+$('wakeBtn').onclick=()=>setWake(!wakeWanted);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){renderTimers();updateWake()}});
+function timerSheet(sec,lab){const min=Math.max(1,Math.round(sec/60));
+ $('sheetIn').innerHTML='<h3>⏱ Timer</h3><label for="tLab">Wofür?</label><input id="tLab" class="lab" value="'+esc(lab.replace(/^… /,''))+'">'+
+  '<label for="tMin">Minuten</label><div class="tset"><button type="button" id="tM">−</button><input id="tMin" type="number" inputmode="numeric" min="1" value="'+min+'"><button type="button" id="tP">+</button></div>'+
+  '<button class="opt pri" id="tApp">In der App starten</button><button class="opt" id="tPhone">📱 Handy-Timer stellen</button><button class="opt" id="tCancel" style="text-align:center;margin-top:16px">Abbrechen</button>'+
+  (isIOS?'<p class="muted" style="font-size:13px;margin:10px 0 0">Für den Handy-Timer brauchst du einmalig den Kurzbefehl „Rezept-Timer“ (siehe Anleitung).</p>':'');
+ $('sheet').hidden=false;$('sheet').onclick=e=>{if(e.target===$('sheet'))$('sheet').hidden=true};
+ const v=()=>Math.max(1,parseInt($('tMin').value)||1);
+ $('tM').onclick=()=>$('tMin').value=Math.max(1,v()-1);$('tP').onclick=()=>$('tMin').value=v()+1;
+ $('tCancel').onclick=()=>$('sheet').hidden=true;
+ $('tApp').onclick=()=>{audio();timers.push({id:uid('t'),lab:$('tLab').value.trim()||'Timer',rec:cur?cur.title:'',end:Date.now()+v()*60000,paused:null});saveT();$('sheet').hidden=true;renderTimers();toast('Timer läuft: '+v()+' Min.')};
+ $('tPhone').onclick=()=>{const m=v(),lb=$('tLab').value.trim()||'Timer';let url;
+  if(isIOS)url='shortcuts://run-shortcut?name='+encodeURIComponent('Rezept-Timer')+'&input=text&text='+m;
+  else if(isAndroid)url='intent:#Intent;action=android.intent.action.SET_TIMER;i.android.intent.extra.alarm.LENGTH='+(m*60)+';S.android.intent.extra.alarm.MESSAGE='+encodeURIComponent(lb)+';B.android.intent.extra.alarm.SKIP_UI=false;end';
+  else{toast('Nur auf iPhone oder Android möglich');return}
+  $('sheet').hidden=true;const a=document.createElement('a');a.href=url;document.body.appendChild(a);a.click();a.remove()}}
+$('steps').addEventListener('click',e=>{const b=e.target.closest('.tm');if(b)timerSheet(+b.dataset.sec,b.dataset.lab)});
+renderTimers();
+
 /* ---------- Ereignisse ---------- */
 function tab(t){for(const [v,b,k] of [['vRec','tRec','rec'],['vPlan','tPlan','plan'],['vShop','tShop','shop']]){$(v).hidden=t!==k;$(b).classList.toggle('on',t===k)}if(t==='plan')renderPlan();scrollTo(0,0)}
 $('tRec').onclick=()=>tab('rec');$('tShop').onclick=()=>tab('shop');$('tPlan').onclick=()=>tab('plan');
@@ -455,7 +529,7 @@ $('q').addEventListener('input',renderList);
 $('sort').value=sortBy;$('sort').onchange=e=>{sortBy=e.target.value;try{localStorage.setItem('mr_sort',sortBy)}catch(err){}renderList()};
 $('tags').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;tag=b.dataset.t||null;render()});
 $('list').addEventListener('click',e=>{const b=e.target.closest('.rc');if(b)show(b.dataset.id)});
-$('back').onclick=()=>{$('d').hidden=true;cur=null};
+$('back').onclick=()=>{$('d').hidden=true;cur=null;if(wakeWanted)setWake(false)};
 $('minus').onclick=()=>{if(serv>1){serv--;renderDetail()}};
 $('plus').onclick=()=>{serv++;renderDetail()};
 $('reset').onclick=()=>{serv=cur.servings||4;renderDetail()};
