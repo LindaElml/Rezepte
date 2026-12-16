@@ -97,7 +97,11 @@ main.wrap{padding-top:18px;padding-bottom:calc(130px + var(--tp,0px) + env(safe-
 .si input{width:24px;height:24px;margin:2px 0 0;accent-color:var(--g);flex:none}
 .si .t{flex:1}
 .si .am{font-weight:600}
-.si .src{font-size:13px;color:var(--mut)}
+.si .src{font-size:12px;line-height:1.3;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.si .t{font-size:15px;line-height:1.35;cursor:pointer}
+h3.cat{font:700 13px/1.2 Inter,sans-serif;color:light-dark(var(--g),#8fd3ae);margin:18px 0 2px;padding-bottom:4px;border-bottom:2px solid var(--line)}
+h3.cat:first-child{margin-top:4px}
+.si{padding:9px 4px}
 .si .x{flex:none;min-height:36px;width:36px;padding:0;border:0;background:none;color:var(--mut);font-size:20px}
 .si.done .t{text-decoration:line-through;color:var(--mut)}
 .sh2{font-size:14px;color:var(--mut);margin:22px 0 4px;font-family:Inter,sans-serif;font-weight:600}
@@ -339,7 +343,7 @@ function stepHtml(t,f,k){const plain=t.replace(/\[([^\]]+)\]/g,'$1');
 async function loadAll(){
  const [r,s]=await Promise.all([sb.from('recipes').select('id,data'),sb.from('shopping').select('id,data')]);
  if(r.error||s.error)throw (r.error||s.error);
- recipes=r.data.map(x=>({...x.data,id:x.id}));shop=s.data.map(x=>({...x.data,id:x.id}));
+ recipes=r.data.map(x=>({...x.data,id:x.id}));const cm=s.data.find(x=>x.id==='_cats');catMap=cm?cm.data.map||{}:{};lsSet('mr_cats',catMap);shop=s.data.filter(x=>x.id!=='_cats').map(x=>({...x.data,id:x.id}));
  lsSet(CACHE_R,recipes);lsSet(CACHE_S,shop);$('sync').textContent='';render();renderShop();
  const p=await sb.from('plan').select('id,data');if(p.error){planErr=p.error}else{planErr=null;plan=p.data.map(x=>({...x.data,id:x.id}));lsSet(CACHE_P,plan)}renderPlan()}
 async function putPlan(list){const {error}=await sb.from('plan').upsert(list.map(x=>({id:x.id,data:x,updated_at:new Date().toISOString()})));if(error)throw error;
@@ -420,15 +424,52 @@ function sheet(title,cb){const w=week();
  $('sheet').hidden=false;$('sheet').onclick=e=>{const b=e.target.closest('.opt');if(!b&&e.target!==$('sheet'))return;$('sheet').hidden=true;if(b&&b.dataset.k!=='x')cb(b.dataset.k)}}
 function dayName(k){if(!k)return'Vormerkliste';const d=week().find(x=>x.key===k);return d?d.label:k}
 
+/* ---------- Kategorien ---------- */
+const CATS=['Gemüse & Obst','Kräuter','Brot & Backwaren','Milchprodukte & Eier','Käse','Fleisch & Fisch','Tofu & Alternativen','Nudeln, Reis & Getreide','Backzutaten & Mehl','Konserven & Gläser','Öl, Essig & Soßen','Gewürze','Tiefkühl','Snacks & Süßes','Getränke','Drogerie & Haushalt','Sonstiges'];
+const KW={
+'Gemüse & Obst':'zwiebel schalotte knoblauch lauch porree frühlingszwiebel lauchzwiebel karotte möhre kartoffel süßkartoffel tomate kirschtomate cocktailtomate gurke salatgurke paprika zucchini aubergine kürbis hokkaido butternut brokkoli blumenkohl spinat blattspinat wirsing weißkohl rotkohl spitzkohl chinakohl kohl grünkohl rosenkohl sellerie knollensellerie staudensellerie fenchel champignon pilz shiitake pfifferling steinpilz austernpilz salat romana rucola eisberg feldsalat radieschen rettich rote bete kohlrabi spargel erbse kaiserschote zuckerschote bohne grüne bohne mais avocado ingwer chili peperoni jalapeño mungobohnenkeime sprossen apfel birne banane zitrone limette orange mandarine clementine grapefruit weintraube traube beere erdbeere himbeere heidelbeere blaubeere brombeere kirsche pflaume zwetschge pfirsich nektarine aprikose mango ananas melone kiwi granatapfel feige dattel rhabarber',
+'Kräuter':'petersilie basilikum koriander schnittlauch dill minze thymian rosmarin oregano salbei estragon kerbel majoran zitronengras shisokresse kresse',
+'Brot & Backwaren':'brot brötchen ciabatta baguette toast toastbrot weißbrot vollkornbrot tortilla wrap fladenbrot naan pita brezel croissant semmel',
+'Milchprodukte & Eier':'milch sahne schlagsahne schmand crème fraîche creme fraiche saure sahne joghurt quark butter ghee buttermilch kefir ei eier eigelb eiweiß mascarpone frischkäse',
+'Käse':'käse parmesan pecorino grana gouda emmentaler bergkäse cheddar mozzarella feta hirtenkäse halloumi ricotta blauschimmelkäse gorgonzola camembert brie raclette paneer hartkäse',
+'Fleisch & Fisch':'hähnchen huhn hühnchen pute hackfleisch rind rinder schwein schinken speck chorizo salami wurst lamm wild ente fisch lachs thunfisch kabeljau garnele scampi shrimp sardelle muschel',
+'Tofu & Alternativen':'tofu räuchertofu seitan tempeh sojaschnetzel hafermilch sojamilch mandelmilch',
+'Nudeln, Reis & Getreide':'nudel spaghetti penne fusilli tagliatelle lasagne lasagneplatte orzo ramen noodles reis risottoreis basmati langkornreis couscous bulgur quinoa zartweizen ebly hirse haferflocken polenta gnocchi linse kichererbse mungobohne',
+'Backzutaten & Mehl':'mehl rohrohrzucker brauner stärke speisestärke backpulver natron hefe zucker rohrzucker puderzucker vanillezucker honig ahornsirup sirup kakao schokotropfen panko paniermehl semmelbrösel',
+'Konserven & Gläser':'tomatenstücke tomatenmark kokosmilch oliven kapern pesto gewürzgurke senf erdnussmus tahin tomatenstücke dosentomaten',
+'Öl, Essig & Soßen':'öl pflanzenöl neutrales olivenöl rapsöl sonnenblumenöl kokosöl sesamöl bratöl essig balsamico kräuteressig sojasoße sojasauce austernsoße fischsoße worcestershire tabasco sriracha chiliöl ketchup mayonnaise miracle whip misopaste currypaste harissa brühe gemüsebrühe fleischbrühe hühnerbrühe fond gemüsefond brühepulver wein weißwein rotwein',
+'Gewürze':'salz meersalz pfeffer cayenne paprikapulver paprika kurkuma kreuzkümmel kumin koriander garam masala curry currypulver zimt muskat muskatnuss nelke lorbeer piment chiliflocken chilipulver knoblauchpulver oregano thymian bockshornklee sumach tonkabohne kardamom sesam',
+'Tiefkühl':'',
+'Snacks & Süßes':'schokolade chips kekse gummibärchen nüsse erdnüsse cracker riegel eis popcorn',
+'Getränke':'wasser sprudel mineralwasser saft karottensaft tomatensaft orangensaft bier cola limo kaffee tee',
+'Drogerie & Haushalt':'klopapier toilettenpapier küchenrolle küchenpapier müllbeutel spülmittel waschmittel deo deodorant shampoo duschgel zahnpasta zahnbürste seife taschentücher alufolie frischhaltefolie backpapier schwamm'};
+const KWL=[];for(const c in KW)KW[c].split(' ').forEach(w=>{if(w.length>1)KWL.push([w,c])});
+// mehrteilige Begriffe
+[['grüne bohnen','Gemüse & Obst'],['rote bete','Gemüse & Obst'],['crème fraîche','Milchprodukte & Eier'],['saure sahne','Milchprodukte & Eier'],['garam masala','Gewürze'],['passierte tomaten','Konserven & Gläser'],['miracle whip','Öl, Essig & Soßen'],['getrocknete','Nudeln, Reis & Getreide']].forEach(x=>KWL.push(x));
+KWL.sort((a,b)=>b[0].length-a[0].length);
+let catMap={};
+function guessCat(n){const s=' '+String(n).toLowerCase().replace(/[()\-–,]/g,' ').replace(/\s+/g,' ')+' ';
+ if(/\b(tk|tiefkühl|gefroren)/.test(s)&&!/spinat.*gefroren zufügen/.test(s))return'Tiefkühl';
+ if(/getrocknet/.test(s)&&/bohne|linse|kichererbse/.test(s))return'Nudeln, Reis & Getreide';
+ if(/getrocknet|gemahlen|pulver/.test(s)&&/koriander|oregano|thymian|bockshornklee|knoblauch|ingwer|paprika|chili/.test(s))return'Gewürze';
+ for(const [w,c] of KWL)if(s.includes(' '+w))return c;return'Sonstiges'}
+const catOf=x=>catMap[norm(x.n)]||guessCat(x.n);
+async function setCat(x,c){catMap={...catMap,[norm(x.n)]:c};
+ const {error}=await sb.from('shopping').upsert([{id:'_cats',data:{map:catMap},updated_at:new Date().toISOString()}]);if(error)throw error;lsSet('mr_cats',catMap)}
+function catSheet(x){$('sheetIn').innerHTML='<h3>Kategorie für „'+esc(x.n)+'“</h3>'+CATS.map(c=>'<button class="opt'+(c===catOf(x)?' today':'')+'" data-c="'+esc(c)+'">'+esc(c)+'</button>').join('')+'<button class="opt" data-c="" style="text-align:center;margin-top:16px">Abbrechen</button>';
+ $('sheet').hidden=false;$('sheet').onclick=async e=>{const b=e.target.closest('.opt');if(!b&&e.target!==$('sheet'))return;$('sheet').hidden=true;if(b&&b.dataset.c){try{await setCat(x,b.dataset.c);renderShop();toast('Gemerkt: '+b.dataset.c)}catch(err){toast('Nicht gespeichert: '+em(err))}}}}
+
 /* ---------- Einkaufsliste ---------- */
 function renderShop(){
  const open=shop.filter(x=>!x.done).sort((a,b)=>a.t-b.t),done=shop.filter(x=>x.done).sort((a,b)=>a.t-b.t);
  const row=x=>{const multi=(x.src||[]).length>1;
-  const src=(x.src||[]).map(s=>s.r?(multi&&s.a?s.t+' ('+s.a+')':s.t):'manuell').join(', ');
-  return '<div class="si'+(x.done?' done':'')+'"><input type="checkbox" data-id="'+esc(x.id)+'"'+(x.done?' checked':'')+' aria-label="'+esc(x.n)+'"><div class="t"><span class="am">'+esc(amtTxt(x.a,x.u))+'</span> '+esc(x.n)+(src&&src!=='manuell'?'<div class="src">aus '+esc(src)+'</div>':'')+'</div><button class="x" data-del="'+esc(x.id)+'" aria-label="Entfernen">×</button></div>'};
- $('shop').innerHTML=(open.length?open.map(row).join(''):'<div class="empty"><b>Die Liste ist leer.</b><br>Öffne ein Rezept und tippe bei den Zutaten auf „🛒 Auf Liste“, oder trag oben etwas ein.</div>')+(done.length?'<h3 class="sh2">Erledigt</h3>'+done.map(row).join(''):'');
+  const short=(t,n)=>{if(t.length<=n)return t;const c=t.slice(0,n+1),i=c.lastIndexOf(' ');return (i>8?c.slice(0,i):t.slice(0,n)).replace(/[\s,–-]+$/,'')+'…'};
+  const src=(x.src||[]).map(s=>s.r?(multi&&s.a?short(s.t,18)+' ('+s.a+')':short(s.t,34)):'manuell').join(', ');
+  return '<div class="si'+(x.done?' done':'')+'"><input type="checkbox" data-id="'+esc(x.id)+'"'+(x.done?' checked':'')+' aria-label="'+esc(x.n)+'"><div class="t" data-cat="'+esc(x.id)+'"><span class="am">'+esc(amtTxt(x.a,x.u))+'</span> '+esc(x.n)+(src&&src!=='manuell'?'<div class="src">aus '+esc(src)+'</div>':'')+'</div><button class="x" data-del="'+esc(x.id)+'" aria-label="Entfernen">×</button></div>'};
+ const groups=CATS.map(c=>[c,open.filter(x=>catOf(x)===c)]).filter(g=>g[1].length);
+ $('shop').innerHTML=(open.length?groups.map(([c,l])=>'<h3 class="cat">'+esc(c)+'</h3>'+l.map(row).join('')).join(''):'<div class="empty"><b>Die Liste ist leer.</b><br>Öffne ein Rezept und tippe bei den Zutaten auf „🛒 Auf Liste“, oder trag oben etwas ein.</div>')+(done.length?'<h3 class="sh2">Erledigt</h3>'+done.map(row).join(''):'');
  const n=open.length;$('shopN').hidden=!n;$('shopN').textContent=n}
-function shopText(){return shop.filter(x=>!x.done).map(x=>'• '+[amtTxt(x.a,x.u),x.n].filter(Boolean).join(' ')).join('\n')}
+function shopText(){const o=shop.filter(x=>!x.done);return CATS.map(c=>{const l=o.filter(x=>catOf(x)===c);return l.length?c+':\n'+l.map(x=>'• '+[amtTxt(x.a,x.u),x.n].filter(Boolean).join(' ')).join('\n'):''}).filter(Boolean).join('\n\n')}
 
 /* ---------- Bearbeiten ---------- */
 function openEdit(r){editing=r||null;$('et').textContent=r?'Rezept bearbeiten':'Neues Rezept';
@@ -546,7 +587,7 @@ $('delno').onclick=()=>{$('conf').hidden=true};
 $('delyes').onclick=async()=>{try{const {error}=await sb.from('recipes').delete().eq('id',editing.id);if(error)throw error;recipes=recipes.filter(x=>x.id!==editing.id);lsSet(CACHE_R,recipes);$('e').hidden=true;$('d').hidden=true;cur=null;render()}catch(e){toast('Löschen fehlgeschlagen')}};
 $('shop').addEventListener('change',async e=>{const id=e.target.dataset.id;if(!id)return;const x=shop.find(y=>y.id===id);if(!x)return;
  try{await putShop([{...x,done:e.target.checked,t:Date.now()}]);renderShop()}catch(err){e.target.checked=!e.target.checked;toast('Nicht gespeichert – online?')}});
-$('shop').addEventListener('click',async e=>{const id=e.target.dataset?.del;if(!id)return;try{await delShop([id]);renderShop()}catch(err){toast('Nicht gelöscht – online?')}});
+$('shop').addEventListener('click',async e=>{if(e.target.closest('button.x')){}else{const tc=e.target.closest('[data-cat]');if(tc){const x=shop.find(y=>y.id===tc.dataset.cat);if(x)catSheet(x);return}}const id=e.target.dataset?.del;if(!id)return;try{await delShop([id]);renderShop()}catch(err){toast('Nicht gelöscht – online?')}});
 $('addf').addEventListener('submit',async e=>{e.preventDefault();const v=$('addi').value.trim();if(!v)return;const p=parseIng(v);
  try{await putShop([{id:uid('s'),key:norm(p.n)+'|'+p.u.toLowerCase(),n:p.n||v,a:p.a,u:p.u,src:[],done:false,t:Date.now()}]);$('addi').value='';renderShop()}catch(err){toast('Nicht gespeichert – online?')}});
 $('clrDone').onclick=async()=>{try{await delShop(shop.filter(x=>x.done).map(x=>x.id));renderShop()}catch(e){toast('Fehlgeschlagen')}};
@@ -570,7 +611,7 @@ $('lform').addEventListener('submit',async e=>{e.preventDefault();$('lerr').text
 
 /* ---------- Start ---------- */
 async function start(){$('login').hidden=true;$('app').hidden=false;
- recipes=lsGet(CACHE_R)||[];shop=lsGet(CACHE_S)||[];plan=lsGet(CACHE_P)||[];render();renderShop();renderPlan();
+ recipes=lsGet(CACHE_R)||[];catMap=lsGet('mr_cats')||{};shop=lsGet(CACHE_S)||[];plan=lsGet(CACHE_P)||[];render();renderShop();renderPlan();
  if(recipes.length)$('sync').textContent='Wird aktualisiert …';
  try{await loadAll()}catch(e){$('sync').textContent=(recipes.length?'Offline – zeige gespeicherte Rezepte. ':'Fehler beim Laden: ')+em(e)}}
 (async()=>{
