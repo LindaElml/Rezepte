@@ -62,9 +62,12 @@ header .acts{display:flex;gap:8px;flex:none}
 .hb{background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.3);color:#fff;padding:0 12px}
 #q{width:100%;margin-top:14px;min-height:48px;border-radius:14px;border:0;padding:0 16px;background:#fff;color:#18201c}
 #tags{display:flex;gap:8px;overflow-x:auto;padding:12px 0 2px;scrollbar-width:none}
+.sortrow{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:14px}
+#sort{min-height:36px;border-radius:99px;border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.12);color:#fff;padding:0 12px;font-size:14px}
+#sort option{color:#18201c}
 .chip{flex:none;min-height:36px;border-radius:99px;padding:0 14px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.3);color:#fff;font-size:14px}
 .chip.on{background:#fff;color:var(--g);font-weight:600}
-main{padding:18px 0 calc(90px + var(--sb))}
+main.wrap{padding-top:18px;padding-bottom:calc(130px + env(safe-area-inset-bottom))}
 #list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));gap:12px}
 .rc{display:block;text-align:start;height:auto;padding:16px;border-radius:16px;background:var(--card);border:1px solid var(--line)}
 .rc h2{font-size:21px;margin-bottom:6px}
@@ -79,6 +82,7 @@ main{padding:18px 0 calc(90px + var(--sb))}
   <div class="top"><h1>Meine Rezepte</h1><div class="acts"><button class="hb" id="menuBtn" aria-label="Menü">☰</button><button class="pri" id="add">+ Neu</button></div></div>
   <input id="q" type="search" placeholder="Rezept oder Zutat suchen, z. B. Zucchini, Feta" autocomplete="off">
   <div id="tags"></div>
+  <div class="sortrow"><label for="sort" style="margin:0;font-weight:400">Sortieren:</label><select id="sort"><option value="new">Zuletzt hinzugefügt</option><option value="az">Alphabetisch A–Z</option><option value="time">Kürzeste Dauer zuerst</option></select></div>
  </div></header>
  <main class="wrap"><p id="sync"></p><div id="list"></div></main>
 </section>
@@ -111,9 +115,10 @@ main{padding:18px 0 calc(90px + var(--sb))}
 
 <style>
 nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--bg);border-top:1px solid var(--line);padding-bottom:var(--sb);z-index:4}
-nav button{flex:1;border:0;border-radius:0;background:none;min-height:56px;font-weight:600;color:var(--mut)}
-nav button.on{color:var(--g)}
-:root:not([data-x]) nav button.on{color:light-dark(var(--g),#8fd3ae)}
+nav{padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;border:0;border-radius:0;background:none;min-height:58px;font-weight:600;color:var(--mut);position:relative}
+nav button.on{color:light-dark(var(--g),#8fd3ae)}
+nav button.on::after{content:'';position:absolute;left:50%;transform:translateX(-50%);bottom:8px;width:56%;max-width:140px;height:3px;border-radius:3px;background:var(--acc)}
 nav .n{display:inline-block;min-width:22px;padding:0 6px;border-radius:99px;background:var(--acc);color:#fff;font-size:12px;margin-inline-start:6px}
 </style>
 <nav><button id="tRec" class="on">Rezepte</button><button id="tShop">Einkaufsliste<span class="n" id="shopN" hidden></span></button></nav>
@@ -125,7 +130,7 @@ nav .n{display:inline-block;min-width:22px;padding:0 6px;border-radius:99px;back
 .bar{position:sticky;top:0;background:var(--bg);border-bottom:1px solid var(--line);z-index:2;padding-top:var(--st)}
 .bar .wrap{display:flex;gap:8px;align-items:center;padding-top:8px;padding-bottom:8px}
 .bar .sp{flex:1}
-.vb{padding-bottom:calc(100px + var(--sb))}
+.wrap.vb{padding-bottom:calc(130px + env(safe-area-inset-bottom))}
 #d h1{font-size:clamp(30px,6vw,44px);margin:22px 0 8px}
 #dm a{color:var(--acc)}
 .scale{display:flex;align-items:center;gap:12px;margin:22px 0;padding:12px 16px;border-radius:16px;background:var(--g);color:#fff}
@@ -283,13 +288,20 @@ async function delShop(ids){if(!ids.length)return;const {error}=await sb.from('s
 /* ---------- Rezeptliste ---------- */
 function allTags(){const c={};recipes.forEach(r=>(r.tags||[]).forEach(t=>c[t]=(c[t]||0)+1));return Object.keys(c).sort((a,b)=>c[b]-c[a]||a.localeCompare(b,'de'))}
 function renderTags(){$('tags').innerHTML=['<button class="chip'+(tag?'':' on')+'" data-t="">Alle</button>'].concat(allTags().map(x=>'<button class="chip'+(x===tag?' on':'')+'" data-t="'+esc(x)+'">'+esc(x)+'</button>')).join('')}
+function mins(t){t=String(t||'').toLowerCase().replace(/,/g,'.');const m=t.match(/(\d+(?:\.\d+)?)\s*(std|stunde|h\b|min)/);if(!m)return Infinity;
+ let v=0;const re=/(\d+(?:\.\d+)?)\s*(?:[-–]\s*\d+(?:\.\d+)?\s*)?(std|stunde|h\b|min)/g;let x,first=true;const head=t.split('(')[0];
+ while((x=re.exec(head))){v+=x[2]==='min'?+x[1]:+x[1]*60}return v||Infinity}
+const created=r=>r.created||r.updated||0;
+let sortBy=(()=>{try{return localStorage.getItem('mr_sort')||'new'}catch(e){return'new'}})();
+function cmp(a,b){a=a.r;b=b.r;const az=a.title.localeCompare(b.title,'de');
+ if(sortBy==='az')return az;if(sortBy==='time')return (mins(a.time)-mins(b.time))||az;return (created(b)-created(a))||az}
 function renderList(){
  const terms=$('q').value.trim().toLowerCase().split(/[,\s]+/).filter(Boolean);
  const out=recipes.filter(r=>!tag||(r.tags||[]).includes(tag)).map(r=>{
   if(!terms.length)return{r,hits:[]};
   const ing=(r.ingredients||[]).map(i=>String(i.n).toLowerCase()),hay=(r.title+' '+(r.tags||[]).join(' ')).toLowerCase();
   const hits=[];for(const t of terms){const i=ing.find(x=>x.includes(t));if(i)hits.push(i);else if(!hay.includes(t))return null}
-  return{r,hits}}).filter(Boolean).sort((a,b)=>a.r.title.localeCompare(b.r.title,'de'));
+  return{r,hits}}).filter(Boolean).sort(cmp);
  if(!recipes.length){$('list').innerHTML='<div class="empty"><b>Noch keine Rezepte.</b><br>Importiere eine Rezeptdatei über ☰ oder leg mit „+ Neu“ selbst eins an.</div>';return}
  if(!out.length){$('list').innerHTML='<p class="muted">Keine Treffer.</p>';return}
  $('list').innerHTML=out.map(({r,hits})=>'<button class="rc" data-id="'+esc(r.id)+'"><h2>'+esc(r.title)+'</h2><div class="meta">'+esc([r.servings+' Portionen',r.time].filter(Boolean).join(' · '))+'</div>'+(hits.length?'<div class="hit">Enthält: '+esc([...new Set(hits)].join(', '))+'</div>':'')+(r.tags||[]).map(t=>'<span class="tg">'+esc(t)+'</span>').join('')+'</button>').join('')}
@@ -337,7 +349,7 @@ async function save(){const title=$('f-title').value.trim();if(!title){$('f-titl
  const doc={id:editing?.id||uid('r'),title,servings:Math.max(1,parseInt($('f-serv').value)||4),time:$('f-time').value.trim(),
   tags:[...new Set($('f-tags').value.split(',').map(s=>s.trim().toLowerCase()).filter(Boolean))],
   source:$('f-src').value.trim(),ingredients:$('f-ing').value.split('\n').filter(s=>s.trim()).map(parseIng),
-  steps:$('f-steps').value.split('\n').map(s=>s.trim()).filter(Boolean),note:$('f-note').value.trim(),updated:Date.now()};
+  steps:$('f-steps').value.split('\n').map(s=>s.trim()).filter(Boolean),note:$('f-note').value.trim(),created:editing?.created||editing?.updated||Date.now(),updated:Date.now()};
  $('save').disabled=true;
  try{await putRecipes([doc]);$('e').hidden=true;render();show(doc.id)}catch(e){toast('Speichern fehlgeschlagen: '+em(e))}
  $('save').disabled=false}
@@ -351,7 +363,7 @@ function validate(obj){
   const ing=(r.ingredients||[]).map(i=>typeof i==='string'?parseIng(i):{a:(i.a===undefined?null:i.a),u:String(i.u||''),n:String(i.n||'')});
   return{id:String(r.id||uid('r')).replace(/[^\w-]/g,'').slice(0,60)||uid('r'),title:r.title.trim(),servings:Math.max(1,parseInt(r.servings)||4),time:String(r.time||''),
    tags:(r.tags||[]).map(t=>String(t).trim().toLowerCase()).filter(Boolean),source:String(r.source||''),ingredients:ing,
-   steps:(r.steps||[]).map(String).filter(s=>s.trim()),note:String(r.note||''),updated:Date.now()}})}
+   steps:(r.steps||[]).map(String).filter(s=>s.trim()),note:String(r.note||''),created:(recipes.find(x=>x.id===r.id)||{}).created||+r.created||Date.now(),updated:Date.now()}})}
 function preview(text){try{const list=validate(JSON.parse(text));pendingImport=list;
   const nw=list.filter(r=>!recipes.some(x=>x.id===r.id)).length;
   $('impPrev').innerHTML='<b>'+list.length+' Rezept'+(list.length>1?'e':'')+'</b> gefunden: '+nw+' neu, '+(list.length-nw)+' werden aktualisiert.<ul>'+list.map(r=>'<li>'+esc(r.title)+(recipes.some(x=>x.id===r.id)?' <span class="muted">(Update)</span>':'')+'</li>').join('')+'</ul><button class="mb pri" id="impGo">Jetzt importieren</button>'}
@@ -370,6 +382,7 @@ function doExport(){const data=JSON.stringify({format:'meine-rezepte',version:1,
 function tab(t){$('vRec').hidden=t!=='rec';$('vShop').hidden=t!=='shop';$('tRec').classList.toggle('on',t==='rec');$('tShop').classList.toggle('on',t==='shop');scrollTo(0,0)}
 $('tRec').onclick=()=>tab('rec');$('tShop').onclick=()=>tab('shop');
 $('q').addEventListener('input',renderList);
+$('sort').value=sortBy;$('sort').onchange=e=>{sortBy=e.target.value;try{localStorage.setItem('mr_sort',sortBy)}catch(err){}renderList()};
 $('tags').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;tag=b.dataset.t||null;render()});
 $('list').addEventListener('click',e=>{const b=e.target.closest('.rc');if(b)show(b.dataset.id)});
 $('back').onclick=()=>{$('d').hidden=true;cur=null};
