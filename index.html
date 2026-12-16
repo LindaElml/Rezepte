@@ -121,7 +121,36 @@ nav button.on{color:light-dark(var(--g),#8fd3ae)}
 nav button.on::after{content:'';position:absolute;left:50%;transform:translateX(-50%);bottom:8px;width:56%;max-width:140px;height:3px;border-radius:3px;background:var(--acc)}
 nav .n{display:inline-block;min-width:22px;padding:0 6px;border-radius:99px;background:var(--acc);color:#fff;font-size:12px;margin-inline-start:6px}
 </style>
-<nav><button id="tRec" class="on">Rezepte</button><button id="tShop">Einkaufsliste<span class="n" id="shopN" hidden></span></button></nav>
+<style>
+.day{margin-top:18px}
+.day h3{font:600 15px/1.3 Inter,sans-serif;margin:0 0 6px;color:var(--mut)}
+.day.today h3{color:light-dark(var(--g),#8fd3ae)}
+.pe{display:flex;align-items:center;gap:8px;padding:10px 12px;border-radius:12px;background:var(--card);border:1px solid var(--line);margin-bottom:6px}
+.pe .t{flex:1;text-align:start;background:none;border:0;padding:0;min-height:0;font-weight:600}
+.pe .t small{display:block;font-weight:400;color:var(--mut);font-size:13px}
+.pe .free{font-weight:400}
+.pe button.ic{flex:none;min-height:36px;width:36px;padding:0;border:0;background:none;color:var(--mut);font-size:18px}
+.addrow{display:flex;gap:6px}
+.addrow input{flex:1;min-height:40px;border:1px dashed var(--line);border-radius:12px;padding:0 12px;background:none;font-size:16px}
+.addrow button{min-height:40px;flex:none}
+.empty-d{color:var(--mut);font-size:14px;margin:0 0 6px}
+#planHint{margin-top:14px}
+#sheet{position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:15;display:flex;align-items:flex-end}
+#sheet>div{background:var(--bg);width:100%;max-height:85vh;overflow:auto;border-radius:20px 20px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom))}
+#sheet h3{margin:0 0 10px;font:700 20px/1.2 Fraunces,serif}
+#sheet .opt{display:block;width:100%;text-align:start;margin-top:8px}
+#sheet .opt.today{border-color:var(--g)}
+</style>
+<section id="vPlan" hidden>
+ <header><div class="wrap"><div class="top"><h1>Wochenplan</h1></div></div></header>
+ <main class="wrap">
+  <div id="planHint" hidden></div>
+  <div id="days"></div>
+  <div class="day"><h3 style="font-size:20px;color:var(--ink);font-family:Fraunces,serif">Vormerkliste</h3><p class="muted" style="margin:0 0 8px;font-size:14px">Bald mal kochen – noch ohne festen Tag.</p><div id="later"></div>
+   <form class="addrow" data-day=""><input placeholder="Notiz hinzufügen, z. B. Raclette" aria-label="Zur Vormerkliste hinzufügen"><button type="submit">+</button></form></div>
+ </main>
+</section>
+<nav><button id="tRec" class="on">Rezepte</button><button id="tPlan">Wochenplan</button><button id="tShop">Einkauf<span class="n" id="shopN" hidden></span></button></nav>
 </div>
 
 <!-- Detail -->
@@ -155,7 +184,7 @@ nav .n{display:inline-block;min-width:22px;padding:0 6px;border-radius:99px;back
 .note{margin-top:24px;padding:14px;border-radius:12px;background:var(--card);color:var(--mut)}
 </style>
 <section class="view" id="d" hidden>
- <div class="bar"><div class="wrap"><button id="back">← Zurück</button><span class="sp"></span><button id="edit">Bearbeiten</button></div></div>
+ <div class="bar"><div class="wrap"><button id="back">← Zurück</button><span class="sp"></span><button id="planBtn">📅 Planen</button><button id="edit">Bearbeiten</button></div></div>
  <div class="wrap vb">
   <h1 id="dt"></h1>
   <div class="muted" id="dm"></div>
@@ -230,6 +259,7 @@ label small{font-weight:400;color:var(--mut);display:block}
 <style>
 #toast{position:fixed;left:50%;bottom:calc(80px + var(--sb));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;z-index:20;max-width:90vw;font-size:15px}
 </style>
+<div id="sheet" hidden><div id="sheetIn"></div></div>
 <div id="toast" hidden></div>
 
 <script src="config.js"></script>
@@ -238,8 +268,8 @@ label small{font-weight:400;color:var(--mut);display:block}
 {
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let sb=null,recipes=[],shop=[],tag=null,cur=null,serv=4,editing=null,selMode=false,pendingImport=null;
-const CACHE_R='mr_recipes',CACHE_S='mr_shop';
+let plan=[],planErr=null,sb=null,recipes=[],shop=[],tag=null,cur=null,serv=4,editing=null,selMode=false,pendingImport=null;
+const CACHE_R='mr_recipes',CACHE_S='mr_shop',CACHE_P='mr_plan';
 const lsGet=k=>{try{return JSON.parse(localStorage.getItem(k)||'null')}catch(e){return null}};
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 function toast(t){const el=$('toast');el.textContent=t;el.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>el.hidden=true,6000)}
@@ -278,7 +308,11 @@ async function loadAll(){
  const [r,s]=await Promise.all([sb.from('recipes').select('id,data'),sb.from('shopping').select('id,data')]);
  if(r.error||s.error)throw (r.error||s.error);
  recipes=r.data.map(x=>({...x.data,id:x.id}));shop=s.data.map(x=>({...x.data,id:x.id}));
- lsSet(CACHE_R,recipes);lsSet(CACHE_S,shop);$('sync').textContent='';render();renderShop()}
+ lsSet(CACHE_R,recipes);lsSet(CACHE_S,shop);$('sync').textContent='';render();renderShop();
+ const p=await sb.from('plan').select('id,data');if(p.error){planErr=p.error}else{planErr=null;plan=p.data.map(x=>({...x.data,id:x.id}));lsSet(CACHE_P,plan)}renderPlan()}
+async function putPlan(list){const {error}=await sb.from('plan').upsert(list.map(x=>({id:x.id,data:x,updated_at:new Date().toISOString()})));if(error)throw error;
+ for(const x of list){const i=plan.findIndex(y=>y.id===x.id);if(i>=0)plan[i]=x;else plan.push(x)}lsSet(CACHE_P,plan)}
+async function delPlan(id){const {error}=await sb.from('plan').delete().eq('id',id);if(error)throw error;plan=plan.filter(x=>x.id!==id);lsSet(CACHE_P,plan)}
 async function putRecipes(list){const {error}=await sb.from('recipes').upsert(list.map(r=>({id:r.id,data:r,updated_at:new Date().toISOString()})));if(error)throw error;
  for(const r of list){const i=recipes.findIndex(x=>x.id===r.id);if(i>=0)recipes[i]=r;else recipes.push(r)}lsSet(CACHE_R,recipes)}
 async function putShop(list){const {error}=await sb.from('shopping').upsert(list.map(x=>({id:x.id,data:x,updated_at:new Date().toISOString()})));if(error)throw error;
@@ -330,6 +364,30 @@ async function addSelected(){const f=serv/(cur.servings||4);
  try{await putShop(changed);selMode=false;renderDetail();renderShop();toast(ks.length+' Zutat'+(ks.length>1?'en':'')+' auf der Einkaufsliste')}catch(e){toast('Speichern fehlgeschlagen: '+em(e))}}
 const norm=s=>String(s).toLowerCase().replace(/\s*[–-]\s*(döner|salat|soße|sauce|teig|dressing)$/,'').replace(/\s*\(.*?\)\s*/g,' ').trim();
 
+/* ---------- Wochenplan ---------- */
+const ymd=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const WD=['So','Mo','Di','Mi','Do','Fr','Sa'],WDL=['Sonntag','Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag'];
+function week(){const out=[],b=new Date();b.setHours(12,0,0,0);for(let i=0;i<7;i++){const d=new Date(b);d.setDate(b.getDate()+i);
+ out.push({key:ymd(d),label:(i===0?'Heute · ':i===1?'Morgen · ':'')+(i<2?WD[d.getDay()]:WDL[d.getDay()])+', '+d.getDate()+'.'+(d.getMonth()+1)+'.',i})}return out}
+function entry(x){const r=x.r&&recipes.find(y=>y.id===x.r);
+ const main=r?'<button class="t" data-open="'+esc(x.id)+'">'+esc(r.title)+(x.s&&x.s!==r.servings?'<small>'+x.s+' Portionen</small>':'')+'</button>'
+  :'<span class="t free">'+esc(x.text||(x.r?'(Rezept gelöscht)':''))+'</span>';
+ return '<div class="pe">'+main+'<button class="ic" data-move="'+esc(x.id)+'" aria-label="Verschieben">⇄</button><button class="ic" data-pdel="'+esc(x.id)+'" aria-label="Entfernen">×</button></div>'}
+function renderPlan(){const w=week(),today=w[0].key;
+ $('planHint').hidden=!planErr;if(planErr)$('planHint').innerHTML='<div class="empty"><b>Wochenplan noch nicht eingerichtet.</b><br>In Supabase fehlt die Tabelle „plan“. Bitte das SQL aus der Anleitung ausführen. ('+esc(em(planErr))+')</div>';
+ const sorted=[...plan].sort((a,b)=>(a.t||0)-(b.t||0));
+ $('days').innerHTML=w.map(d=>{const items=sorted.filter(x=>x.d===d.key);
+  return '<div class="day'+(d.i===0?' today':'')+'"><h3>'+esc(d.label)+'</h3>'+(items.length?items.map(entry).join(''):'')+
+  '<form class="addrow" data-day="'+d.key+'"><input placeholder="Eintrag hinzufügen" aria-label="Eintrag für '+esc(d.label)+'"><button type="submit">+</button></form></div>'}).join('');
+ const later=sorted.filter(x=>!x.d);
+ $('later').innerHTML=later.length?later.map(entry).join(''):'<p class="empty-d">Noch nichts vorgemerkt. Im Rezept auf „📅 Planen“ tippen.</p>';
+ const old=plan.filter(x=>x.d&&x.d<today);if(old.length&&sb)old.forEach(x=>delPlan(x.id).catch(()=>{}))}
+function sheet(title,cb){const w=week();
+ $('sheetIn').innerHTML='<h3>'+esc(title)+'</h3>'+w.map(d=>'<button class="opt'+(d.i===0?' today':'')+'" data-k="'+d.key+'">'+esc(d.label)+'</button>').join('')+
+  '<button class="opt" data-k="">📌 Vormerkliste</button><button class="opt" data-k="x" style="text-align:center;margin-top:16px">Abbrechen</button>';
+ $('sheet').hidden=false;$('sheet').onclick=e=>{const b=e.target.closest('.opt');if(!b&&e.target!==$('sheet'))return;$('sheet').hidden=true;if(b&&b.dataset.k!=='x')cb(b.dataset.k)}}
+function dayName(k){if(!k)return'Vormerkliste';const d=week().find(x=>x.key===k);return d?d.label:k}
+
 /* ---------- Einkaufsliste ---------- */
 function renderShop(){
  const open=shop.filter(x=>!x.done).sort((a,b)=>a.t-b.t),done=shop.filter(x=>x.done).sort((a,b)=>a.t-b.t);
@@ -379,8 +437,16 @@ function doExport(){const data=JSON.stringify({format:'meine-rezepte',version:1,
  const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
 
 /* ---------- Ereignisse ---------- */
-function tab(t){$('vRec').hidden=t!=='rec';$('vShop').hidden=t!=='shop';$('tRec').classList.toggle('on',t==='rec');$('tShop').classList.toggle('on',t==='shop');scrollTo(0,0)}
-$('tRec').onclick=()=>tab('rec');$('tShop').onclick=()=>tab('shop');
+function tab(t){for(const [v,b,k] of [['vRec','tRec','rec'],['vPlan','tPlan','plan'],['vShop','tShop','shop']]){$(v).hidden=t!==k;$(b).classList.toggle('on',t===k)}if(t==='plan')renderPlan();scrollTo(0,0)}
+$('tRec').onclick=()=>tab('rec');$('tShop').onclick=()=>tab('shop');$('tPlan').onclick=()=>tab('plan');
+$('planBtn').onclick=()=>{const r=cur,s0=serv;sheet('„'+r.title+'“ planen für …',async k=>{
+ try{await putPlan([{id:uid('p'),d:k||null,r:r.id,s:s0,t:Date.now()}]);renderPlan();toast('Eingeplant: '+dayName(k))}catch(e){toast('Nicht gespeichert: '+em(e))}})};
+$('vPlan').addEventListener('submit',async e=>{e.preventDefault();const f=e.target,i=f.querySelector('input'),v=i.value.trim();if(!v)return;
+ try{await putPlan([{id:uid('p'),d:f.dataset.day||null,text:v,t:Date.now()}]);i.value='';renderPlan()}catch(err){toast('Nicht gespeichert: '+em(err))}});
+$('vPlan').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.pdel){try{await delPlan(b.dataset.pdel);renderPlan()}catch(err){toast('Nicht gelöscht: '+em(err))}}
+ else if(b.dataset.move){const x=plan.find(y=>y.id===b.dataset.move);if(!x)return;sheet('Verschieben nach …',async k=>{try{await putPlan([{...x,d:k||null,t:Date.now()}]);renderPlan()}catch(err){toast('Nicht gespeichert: '+em(err))}})}
+ else if(b.dataset.open){const x=plan.find(y=>y.id===b.dataset.open);if(!x)return;show(x.r);if(x.s){serv=x.s;renderDetail()}}});
 $('q').addEventListener('input',renderList);
 $('sort').value=sortBy;$('sort').onchange=e=>{sortBy=e.target.value;try{localStorage.setItem('mr_sort',sortBy)}catch(err){}renderList()};
 $('tags').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;tag=b.dataset.t||null;render()});
@@ -419,14 +485,14 @@ $('impParse').onclick=()=>preview($('impText').value);
 $('impPrev').addEventListener('click',e=>{if(e.target.id==='impGo')doImport()});
 $('expBtn').onclick=doExport;
 $('refresh').onclick=async()=>{try{await loadAll();toast('Aktualisiert')}catch(e){toast('Keine Verbindung')}};
-$('logout').onclick=async()=>{await sb.auth.signOut();try{localStorage.removeItem(CACHE_R);localStorage.removeItem(CACHE_S)}catch(e){}location.reload()};
+$('logout').onclick=async()=>{await sb.auth.signOut();try{localStorage.removeItem(CACHE_R);localStorage.removeItem(CACHE_S);localStorage.removeItem(CACHE_P)}catch(e){}location.reload()};
 $('lform').addEventListener('submit',async e=>{e.preventDefault();$('lerr').textContent='';
  const {error}=await sb.auth.signInWithPassword({email:$('lmail').value.trim(),password:$('lpw').value});
  if(error){$('lerr').textContent='Anmeldung fehlgeschlagen: '+error.message;return}start()});
 
 /* ---------- Start ---------- */
 async function start(){$('login').hidden=true;$('app').hidden=false;
- recipes=lsGet(CACHE_R)||[];shop=lsGet(CACHE_S)||[];render();renderShop();
+ recipes=lsGet(CACHE_R)||[];shop=lsGet(CACHE_S)||[];plan=lsGet(CACHE_P)||[];render();renderShop();renderPlan();
  if(recipes.length)$('sync').textContent='Wird aktualisiert …';
  try{await loadAll()}catch(e){$('sync').textContent=(recipes.length?'Offline – zeige gespeicherte Rezepte. ':'Fehler beim Laden: ')+em(e)}}
 (async()=>{
