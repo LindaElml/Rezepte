@@ -159,6 +159,8 @@ nav .n{display:inline-block;min-width:22px;padding:0 6px;border-radius:99px;back
 .bar{position:sticky;top:0;background:var(--bg);border-bottom:1px solid var(--line);z-index:2;padding-top:var(--st)}
 .bar .wrap{display:flex;gap:8px;align-items:center;padding-top:8px;padding-bottom:8px}
 .bar .sp{flex:1}
+.bar button{white-space:nowrap;padding:0 12px}
+#topcover{position:fixed;left:0;right:0;top:0;height:env(safe-area-inset-top);background:var(--bg);z-index:30;pointer-events:none}
 .wrap.vb{padding-bottom:calc(130px + env(safe-area-inset-bottom))}
 #d h1{font-size:clamp(30px,6vw,44px);margin:22px 0 8px}
 #dm a{color:var(--acc)}
@@ -261,6 +263,7 @@ label small{font-weight:400;color:var(--mut);display:block}
 </style>
 <div id="sheet" hidden><div id="sheetIn"></div></div>
 <div id="toast" hidden></div>
+<div id="topcover"></div>
 
 <script src="config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
