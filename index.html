@@ -109,12 +109,21 @@ h3.cat:first-child{margin-top:4px}
 </style>
 <section id="vShop" hidden>
  <header><div class="wrap">
-  <div class="top"><h1>Einkaufsliste</h1><div class="acts"><button class="hb" id="copyShop">Kopieren</button></div></div>
-  <form id="addf"><input id="addi" placeholder="Hinzufügen, z. B. 1 l Milch" autocomplete="off"><button class="pri" type="submit">+</button></form>
+  <div class="top"><h1><span id="shopTitle">Einkaufsliste</span></h1><div class="acts"><button class="hb" id="copyShop">Kopieren</button></div></div>
+  <div class="seg"><button id="segList" class="on">🛒 Einkaufsliste</button><button id="segVor">🥫 Vorrat</button></div>
+  <div id="shopHead"><form id="addf"><input id="addi" placeholder="Hinzufügen, z. B. 1 l Milch" autocomplete="off"><button class="pri" type="submit">+</button></form></div>
  </div></header>
  <main class="wrap">
+ <div id="vorPane" hidden>
+  <div id="vorHint" hidden></div>
+  <form id="vaddf" class="vadd"><input id="vaddi" placeholder="z. B. 2 Dosen Kokosmilch oder Mehl" autocomplete="off" aria-label="Vorrat hinzufügen"><button class="pri" type="submit">+</button></form>
+  <div class="vbar"><div id="vlocs" class="vlocs"></div><select id="vsort" aria-label="Sortieren"><option value="new">Zuletzt hinzugefügt</option><option value="az">A–Z</option></select></div>
+  <div id="vlist"></div>
+ </div>
+ <div id="shopPane">
   <div id="shop"></div>
   <div class="shacts"><button id="clrDone">Erledigte entfernen</button><button id="clrAll">Liste leeren</button></div>
+ </div>
  </main>
 </section>
 
@@ -196,7 +205,7 @@ nav .n{display:inline-block;min-width:22px;padding:0 6px;border-radius:99px;back
   <h1 id="dt"></h1>
   <div class="muted" id="dm"></div>
   <div id="dtags"></div>
-  <button id="wakeBtn" class="wake" aria-pressed="false">🔆 Bildschirm anlassen: aus</button>
+  <div class="dacts"><button id="wakeBtn" class="wake" aria-pressed="false">🔆 Bildschirm anlassen: aus</button><button id="cookedBtn" class="wake">🍳 Gekocht – Vorrat anpassen</button></div>
   <div class="scale"><button id="minus" aria-label="Weniger Portionen">−</button><b id="sv"></b><span>Portionen</span><button id="plus" aria-label="Mehr Portionen">+</button><button class="rs" id="reset">Original</button></div>
   <div class="cols">
    <div><div class="ih"><h2>Zutaten</h2><button id="selStart">🛒 Auf Liste</button></div><ul id="ing"></ul></div>
@@ -286,11 +295,35 @@ label small{font-weight:400;color:var(--mut);display:block}
 #sheet label{margin:8px 0 4px}
 #sheet input.lab{width:100%;min-height:44px;border:1px solid var(--line);border-radius:12px;padding:0 12px;background:var(--card)}
 </style>
+<style>
+.seg{display:flex;gap:4px;margin-top:12px;background:rgba(255,255,255,.12);padding:4px;border-radius:14px}
+.seg button{flex:1;min-height:38px;border:0;background:none;color:#fff;font-weight:600;font-size:15px;border-radius:10px}
+.seg button.on{background:#fff;color:var(--g)}
+.vadd{display:flex;gap:8px;margin:4px 0 10px}.vadd input{flex:1;min-height:46px;border:1px solid var(--line);border-radius:12px;padding:0 12px;background:var(--card)}
+.vbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:6px}
+.vlocs{display:flex;gap:6px;overflow-x:auto;flex:1 1 100%;scrollbar-width:none}
+.vlocs .chip{background:var(--card);border:1px solid var(--line);color:var(--ink)}.vlocs .chip.on{background:var(--g);color:#fff;border-color:var(--g)}
+#vsort{flex:none;min-height:36px;border-radius:99px;border:1px solid var(--line);background:var(--card);padding:0 8px;font-size:14px;color:var(--ink)}
+.vi{display:flex;align-items:center;gap:8px;padding:8px 2px;border-bottom:1px solid var(--line)}
+.vi.out .vn{color:var(--mut);text-decoration:line-through}
+.vn{flex:1;text-align:start;background:none;border:0;padding:0;min-height:40px;font-weight:600;font-size:15px;line-height:1.25}
+.vn small,.ck small{display:block;font-weight:400;font-size:12px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vlvl{display:flex;flex:none;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.vlvl button{min-height:34px;padding:0 7px;border:0;border-radius:0;background:none;font-size:12px;color:var(--mut)}
+.vlvl button.on{color:#fff;font-weight:600}.vlvl .l0{background:var(--acc)}.vlvl .l1{background:#c98a1b}.vlvl .l2{background:#5c8f6a}.vlvl .l3{background:var(--g)}
+.vcnt{display:flex;align-items:center;gap:6px;flex:none}.vcnt button{min-height:34px;width:34px;padding:0;font-size:18px}.vcnt b{min-width:3.2em;text-align:center;font-size:14px}
+.vall{flex:none;font-size:12px;padding:4px 10px;border-radius:99px;background:var(--tag)}
+.segs{display:flex;flex-wrap:wrap;gap:6px}.segs button{min-height:38px;font-size:14px}.segs button.on{background:var(--g);color:#fff;border-color:var(--g)}
+.ck{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}.ck>div{flex:1;font-weight:600}
+.vs{flex:none;font-size:12px;font-weight:600;margin-inline-start:6px}.vs.ok{color:light-dark(var(--g),#8fd3ae)}.vs.empty,.vs.spice{color:var(--acc)}
+.dacts{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}.dacts .wake{margin-top:0}
+.testb{font:700 12px/1 Inter,sans-serif;background:#f2b705;color:#1a1a1a;padding:4px 7px;border-radius:6px;vertical-align:middle;margin-inline-start:6px}
+</style>
 <div id="timers"></div>
 <div id="toast" hidden></div>
 <div id="topcover"></div>
 
-<script src="config.js"></script>
+<script>document.write('<script src="'+(/\/test\//.test(location.pathname)?'../':'')+'config.js"><\/script>')</script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
 {
@@ -345,7 +378,8 @@ async function loadAll(){
  if(r.error||s.error)throw (r.error||s.error);
  recipes=r.data.map(x=>({...x.data,id:x.id}));const cm=s.data.find(x=>x.id==='_cats');catMap=cm?cm.data.map||{}:{};lsSet('mr_cats',catMap);shop=s.data.filter(x=>x.id!=='_cats').map(x=>({...x.data,id:x.id}));
  lsSet(CACHE_R,recipes);lsSet(CACHE_S,shop);$('sync').textContent='';render();renderShop();
- const p=await sb.from('plan').select('id,data');if(p.error){planErr=p.error}else{planErr=null;plan=p.data.map(x=>({...x.data,id:x.id}));lsSet(CACHE_P,plan)}renderPlan()}
+ const p=await sb.from('plan').select('id,data');if(p.error){planErr=p.error}else{planErr=null;plan=p.data.map(x=>({...x.data,id:x.id}));lsSet(CACHE_P,plan)}renderPlan();
+ const v=await sb.from('vorrat').select('id,data');if(v.error){vorErr=v.error}else{vorErr=null;vorrat=v.data.map(x=>({...x.data,id:x.id}));lsSet(CACHE_V,vorrat)}if(!$('vorPane').hidden)renderVorrat();if(cur&&!$('d').hidden)renderDetail()}
 async function putPlan(list){const {error}=await sb.from('plan').upsert(list.map(x=>({id:x.id,data:x,updated_at:new Date().toISOString()})));if(error)throw error;
  for(const x of list){const i=plan.findIndex(y=>y.id===x.id);if(i>=0)plan[i]=x;else plan.push(x)}lsSet(CACHE_P,plan)}
 async function delPlan(id){const {error}=await sb.from('plan').delete().eq('id',id);if(error)throw error;plan=plan.filter(x=>x.id!==id);lsSet(CACHE_P,plan)}
@@ -385,7 +419,9 @@ function renderDetail(){const r=cur,f=serv/(r.servings||4);
  $('dm').innerHTML=esc(r.time||'')+(r.time&&src?' · ':'')+(link?'<a href="'+esc(src)+'" target="_blank" rel="noopener">Originalquelle</a>':esc(src));
  $('dtags').innerHTML=(r.tags||[]).map(t=>'<span class="tg">'+esc(t)+'</span>').join('');
  $('sv').textContent=serv;
- $('ing').innerHTML=(r.ingredients||[]).map((i,k)=>'<li>'+(selMode?'<input type="checkbox" data-k="'+k+'" aria-label="'+esc(i.n)+'">':'')+'<span class="am">'+esc(amtTxt(mul(i.a,f),i.u))+'</span><span>'+esc(i.n)+'</span></li>').join('');
+ const VS={ok:'✓ da',empty:'leer',spice:'⚠ fehlt'};
+ $('ing').innerHTML=(r.ingredients||[]).map((i,k)=>{const st=vorrat.length?ingStatus(i):'';const pre=st!=='ok'&&!/\b(salz|pfeffer)\b/i.test(i.n);
+  return '<li>'+(selMode?'<input type="checkbox" data-k="'+k+'"'+(pre&&vorrat.length?' checked':'')+' aria-label="'+esc(i.n)+'">':'')+'<span class="am">'+esc(amtTxt(mul(i.a,f),i.u))+'</span><span style="flex:1">'+esc(i.n)+'</span>'+(st?'<span class="vs '+st+'">'+VS[st]+'</span>':'')+'</li>'}).join('');
  $('steps').innerHTML=(r.steps||[]).map((s,k)=>'<li>'+stepHtml(s,f,k)+'</li>').join('');
  $('dn').hidden=!r.note;$('dn').textContent=r.note||'';
  $('selbar').hidden=!selMode;$('selStart').hidden=selMode}
@@ -459,6 +495,88 @@ async function setCat(x,c){catMap={...catMap,[norm(x.n)]:c};
 function catSheet(x){$('sheetIn').innerHTML='<h3>Kategorie für „'+esc(x.n)+'“</h3>'+CATS.map(c=>'<button class="opt'+(c===catOf(x)?' today':'')+'" data-c="'+esc(c)+'">'+esc(c)+'</button>').join('')+'<button class="opt" data-c="" style="text-align:center;margin-top:16px">Abbrechen</button>';
  $('sheet').hidden=false;$('sheet').onclick=async e=>{const b=e.target.closest('.opt');if(!b&&e.target!==$('sheet'))return;$('sheet').hidden=true;if(b&&b.dataset.c){try{await setCat(x,b.dataset.c);renderShop();toast('Gemerkt: '+b.dataset.c)}catch(err){toast('Nicht gespeichert: '+em(err))}}}}
 
+/* ---------- Vorrat ---------- */
+let vorrat=[],vorErr=null,vorLoc='',vorSort=(()=>{try{return localStorage.getItem('mr_vsort')||'new'}catch(e){return'new'}})(),pendingVorrat=null;
+const CACHE_V='mr_vorrat';
+const LOCS=[['schrank','Vorratsschrank'],['gewuerze','Gewürze'],['tk','Tiefkühl'],['kuehl','Kühlschrank']];
+const LVL=['leer','wenig','halb','voll'];
+const locName=k=>(LOCS.find(l=>l[0]===k)||LOCS[0])[1];
+const CNTU=/^(Dosen?|Gläser|Glas|Pck\.?|Packungen?|Päckchen|Flaschen?|Tüten?|Beutel|Stück|Stk\.?|Becher|Tafeln?|Rollen?|Gläschen)$/i;
+async function putVor(list){const {error}=await sb.from('vorrat').upsert(list.map(x=>({id:x.id,data:x,updated_at:new Date().toISOString()})));if(error)throw error;
+ for(const x of list){const i=vorrat.findIndex(y=>y.id===x.id);if(i>=0)vorrat[i]=x;else vorrat.push(x)}lsSet(CACHE_V,vorrat)}
+async function delVor(id){const {error}=await sb.from('vorrat').delete().eq('id',id);if(error)throw error;vorrat=vorrat.filter(x=>x.id!==id);lsSet(CACHE_V,vorrat)}
+function since(t){if(!t)return'';const d=Math.floor((Date.now()-t)/864e5);if(d<1)return'seit heute';if(d<2)return'seit gestern';if(d<14)return'seit '+d+' Tagen';if(d<60)return'seit '+Math.round(d/7)+' Wochen';return'seit '+Math.round(d/30)+' Monaten'}
+function guessLoc(n){const c=guessCat(n);return c==='Gewürze'?'gewuerze':c==='Tiefkühl'?'tk':'schrank'}
+function newVor(text){const t=text.trim();const m=t.match(/^(\d+)\s+(\S+)\s+(.+)$/);
+ if(m&&CNTU.test(m[2]))return{id:uid('v'),n:m[3],mode:'count',cnt:+m[1],unit:m[2].replace(/n$/,'').replace(/^Gläser$/,'Glas'),loc:guessLoc(m[3]),added:Date.now()};
+ const m2=t.match(/^(\d+)\s+(.+)$/);if(m2)return{id:uid('v'),n:m2[2],mode:'count',cnt:+m2[1],unit:'',loc:guessLoc(m2[2]),added:Date.now()};
+ return{id:uid('v'),n:t,mode:'level',lvl:3,loc:guessLoc(t),added:Date.now()}}
+// Abgleich Zutat <-> Vorrat
+const toks=s=>String(s).toLowerCase().replace(/\(.*?\)/g,' ').replace(/[–\-,;:+]/g,' ').split(/\s+/).filter(w=>w.length>=3);
+const tokMatch=(a,b)=>a===b||(a.startsWith(b)&&a.length-b.length<=2)||(b.startsWith(a)&&b.length-a.length<=2)||(a.length>b.length&&b.length>=4&&a.endsWith(b));
+function vorFind(name){const it=toks(name);let best=null,bl=0;
+ for(const v of vorrat){const vt=toks(v.n).filter(w=>!/^(getrocknet|gemahlen|frisch|ganze?|gehackt|bio)/.test(w));if(!vt.length)continue;
+  if(vt.every(w=>it.some(x=>tokMatch(x,w)))){const l=vt.join('').length;if(l>bl){best=v;bl=l}}}
+ if(!best&&/\b(salz|pfeffer)\b/i.test(name)){best=vorrat.find(v=>v.mode==='always'&&/salz|pfeffer/i.test(v.n))||null}
+ if(!best&&/(^|\s|[a-zäöü])öl\b/i.test(String(name).replace(/\(.*?\)/g,''))){best=vorrat.find(v=>v.mode==='always'&&/öl\b/i.test(v.n))||vorrat.find(v=>/öl\b/i.test(v.n))||null}
+ return best}
+const vorHas=v=>v&&(v.mode==='always'||(v.mode==='count'?v.cnt>0:v.lvl>0));
+function ingStatus(i){const v=vorFind(i.n);if(vorHas(v))return'ok';if(v)return'empty';
+ if(guessCat(i.n)==='Gewürze'&&vorrat.some(x=>x.loc==='gewuerze')&&!/\b(salz|pfeffer)\b/i.test(i.n))return'spice';return''}
+function vorCtl(v){if(v.mode==='always')return'<span class="vall">immer da</span>';
+ if(v.mode==='count')return'<span class="vcnt"><button data-vc="'+v.id+'" data-d="-1" aria-label="Weniger">−</button><b>'+v.cnt+(v.unit?' '+esc(v.unit):'')+'</b><button data-vc="'+v.id+'" data-d="1" aria-label="Mehr">+</button></span>';
+ return'<span class="vlvl">'+LVL.map((l,k)=>'<button data-vl="'+v.id+'" data-k="'+k+'" class="'+(v.lvl===k?'on l'+k:'')+'" aria-label="'+l+'">'+l+'</button>').join('')+'</span>'}
+function renderVorrat(){
+ $('vorHint').hidden=!vorErr;if(vorErr)$('vorHint').innerHTML='<div class="empty"><b>Vorrat noch nicht eingerichtet.</b><br>In Supabase fehlt die Tabelle „vorrat“. Bitte das SQL aus der Anleitung ausführen. ('+esc(em(vorErr))+')</div>';
+ $('vlocs').innerHTML=[['','Alle']].concat(LOCS).map(([k,n])=>'<button class="chip'+(vorLoc===k?' on':'')+'" data-loc="'+k+'">'+n+'</button>').join('');
+ const list=vorrat.filter(v=>!vorLoc||v.loc===vorLoc).sort((a,b)=>vorSort==='az'?a.n.localeCompare(b.n,'de'):(b.added||0)-(a.added||0)||a.n.localeCompare(b.n,'de'));
+ const row=v=>'<div class="vi'+(vorHas(v)?'':' out')+'"><button class="vn" data-ve="'+v.id+'">'+esc(v.n)+'<small>'+esc(locName(v.loc))+' · '+since(v.added)+'</small></button>'+vorCtl(v)+'</div>';
+ $('vlist').innerHTML=list.length?list.map(row).join(''):'<div class="empty"><b>'+(vorrat.length?'Hier ist nichts.':'Noch keine Vorräte.')+'</b><br>Oben eintragen, z. B. „2 Dosen Kokosmilch“ oder „Mehl“. Oder eine Inventur-Datei über ☰ importieren.</div>'}
+function shopMode(m){$('shopPane').hidden=m!=='list';$('vorPane').hidden=m!=='vor';$('segList').classList.toggle('on',m==='list');$('segVor').classList.toggle('on',m==='vor');$('shopTitle').textContent=m==='vor'?'Vorrat':'Einkaufsliste';$('copyShop').hidden=m==='vor';$('shopHead').hidden=m==='vor';if(m==='vor')renderVorrat()}
+async function vorEmptyAsk(v){$('sheetIn').innerHTML='<h3>„'+esc(v.n)+'“ ist leer</h3><p>Auf die Einkaufsliste setzen?</p><button class="opt pri" data-y="1">Ja, auf die Liste</button><button class="opt" data-y="">Nein</button>';
+ $('sheet').hidden=false;$('sheet').onclick=async e=>{const b=e.target.closest('.opt');if(!b&&e.target!==$('sheet'))return;$('sheet').hidden=true;
+  if(b&&b.dataset.y){try{await putShop([{id:uid('s'),key:norm(v.n)+'|',n:v.n,a:null,u:'',src:[],done:false,t:Date.now()}]);renderShop();toast('Auf der Einkaufsliste')}catch(err){toast('Nicht gespeichert: '+em(err))}}}}
+function vorEdit(v){const nw=!v;v=v||{id:uid('v'),n:'',mode:'level',lvl:3,loc:'schrank',added:Date.now()};
+ $('sheetIn').innerHTML='<h3>'+(nw?'Neuer Vorrat':'Vorrat bearbeiten')+'</h3><label for="veN">Name</label><input id="veN" class="lab" value="'+esc(v.n)+'">'+
+ '<label>Ort</label><div class="segs" id="veL">'+LOCS.map(([k,n])=>'<button type="button" data-k="'+k+'" class="'+(v.loc===k?'on':'')+'">'+n+'</button>').join('')+'</div>'+
+ '<label>Art</label><div class="segs" id="veM">'+[['level','Füllstand'],['count','Anzahl'],['always','Immer da']].map(([k,n])=>'<button type="button" data-k="'+k+'" class="'+(v.mode===k?'on':'')+'">'+n+'</button>').join('')+'</div>'+
+ '<label for="veU">Einheit (bei Anzahl, z. B. Dose, Glas, Pck.)</label><input id="veU" class="lab" value="'+esc(v.unit||'')+'">'+
+ '<button class="opt pri" id="veS">Speichern</button>'+(nw?'':'<button class="opt" id="veR">Neu gekauft (Datum auf heute)</button><button class="opt" id="veD" style="color:var(--acc)">Löschen</button>')+'<button class="opt" id="veX" style="text-align:center;margin-top:16px">Abbrechen</button>';
+ $('sheet').hidden=false;$('sheet').onclick=e=>{if(e.target===$('sheet'))$('sheet').hidden=true};
+ for(const g of ['veL','veM'])$(g).onclick=e=>{const b=e.target.closest('button');if(!b)return;[...$(g).children].forEach(x=>x.classList.toggle('on',x===b))};
+ const val=g=>($(g).querySelector('.on')||{}).dataset?.k;
+ $('veX').onclick=()=>$('sheet').hidden=true;
+ $('veS').onclick=async()=>{const n=$('veN').value.trim();if(!n){$('veN').focus();return}const mode=val('veM')||'level';
+  const x={...v,n,loc:val('veL')||'schrank',mode,unit:$('veU').value.trim()};if(mode==='count'&&x.cnt==null)x.cnt=1;if(mode==='level'&&x.lvl==null)x.lvl=3;
+  try{await putVor([x]);$('sheet').hidden=true;renderVorrat();if(!$('d').hidden)renderDetail()}catch(err){toast('Nicht gespeichert: '+em(err))}};
+ if(!nw){$('veR').onclick=async()=>{const x={...v,added:Date.now()};if(x.mode==='level')x.lvl=3;try{await putVor([x]);$('sheet').hidden=true;renderVorrat()}catch(err){toast(em(err))}};
+  $('veD').onclick=async()=>{try{await delVor(v.id);$('sheet').hidden=true;renderVorrat()}catch(err){toast(em(err))}}}}
+// Einkauf abgehakt -> Vorrat
+const NOVOR=['Gemüse & Obst','Kräuter','Milchprodukte & Eier','Käse','Fleisch & Fisch','Brot & Backwaren','Drogerie & Haushalt','Getränke'];
+async function boughtToVorrat(x){if(!sb||vorErr)return;const v=vorFind(x.n);
+ if(v){if(v.mode==='always')return;const y={...v,added:Date.now()};if(y.mode==='count')y.cnt=(y.cnt||0)+(typeof x.a==='number'&&CNTU.test(x.u||'')?x.a:1);else y.lvl=3;
+  await putVor([y]);toast('Vorrat aufgefüllt: '+v.n);return}
+ const c=catOf(x);if(NOVOR.includes(c))return;
+ const isCnt=typeof x.a==='number'&&CNTU.test(x.u||'');
+ await putVor([{id:uid('v'),n:x.n.replace(/\s*[–-]\s*\S+$/,''),mode:isCnt?'count':'level',cnt:isCnt?x.a:undefined,unit:isCnt?x.u:'',lvl:isCnt?undefined:3,loc:c==='Gewürze'?'gewuerze':c==='Tiefkühl'?'tk':'schrank',added:Date.now()}]);toast('Neu im Vorrat: '+x.n)}
+// Gekocht-Dialog
+function cookedSheet(){const r=cur;const seen=new Set(),items=[];
+ for(const i of r.ingredients||[]){const v=vorFind(i.n);if(v&&v.mode!=='always'&&!seen.has(v.id)){seen.add(v.id);items.push({...v,_i:i.n})}}
+ if(!items.length){toast('Keine Zutaten aus dem Vorrat in diesem Rezept');return}
+ items.forEach(v=>{if(v.mode==='count')v._new=Math.max(0,(v.cnt||0)-1);else v._new=v.lvl});
+ const draw=()=>{$('sheetIn').innerHTML='<h3>Gekocht: '+esc(r.title)+'</h3><p class="muted" style="margin:0 0 8px;font-size:14px">Was ist danach noch übrig? Nur Geändertes antippen.</p>'+
+  items.map((v,j)=>'<div class="ck"><div>'+esc(v.n)+'<small>'+esc(v._i)+'</small></div>'+(v.mode==='count'?
+   '<span class="vcnt"><button data-cj="'+j+'" data-d="-1">−</button><b>'+v._new+(v.unit?' '+esc(v.unit):'')+'</b><button data-cj="'+j+'" data-d="1">+</button></span>':
+   '<span class="vlvl">'+LVL.map((l,k)=>'<button data-lj="'+j+'" data-k="'+k+'" class="'+(v._new===k?'on l'+k:'')+'">'+l+'</button>').join('')+'</span>')+'</div>').join('')+
+  '<button class="opt pri" id="ckS">Vorrat aktualisieren</button><button class="opt" id="ckX" style="text-align:center">Abbrechen</button>'};
+ draw();$('sheet').hidden=false;
+ $('sheet').onclick=async e=>{if(e.target===$('sheet')){$('sheet').hidden=true;return}const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.cj){const v=items[+b.dataset.cj];v._new=Math.max(0,v._new+(+b.dataset.d));draw()}
+  else if(b.dataset.lj){items[+b.dataset.lj]._new=+b.dataset.k;draw()}
+  else if(b.id==='ckX')$('sheet').hidden=true;
+  else if(b.id==='ckS'){const ch=items.filter(v=>v._new!==(v.mode==='count'?v.cnt:v.lvl)).map(v=>{const {_i,_new,...y}=v;if(y.mode==='count')y.cnt=_new;else y.lvl=_new;return y});
+   try{if(ch.length)await putVor(ch);$('sheet').hidden=true;renderDetail();const empty=ch.filter(v=>!vorHas(v));toast(ch.length?ch.length+' Vorräte aktualisiert':'Nichts geändert');if(empty.length)setTimeout(()=>vorEmptyAsk(empty[0]),400)}catch(err){toast('Nicht gespeichert: '+em(err))}}}}
+
 /* ---------- Einkaufsliste ---------- */
 function renderShop(){
  const open=shop.filter(x=>!x.done).sort((a,b)=>a.t-b.t),done=shop.filter(x=>x.done).sort((a,b)=>a.t-b.t);
@@ -486,8 +604,10 @@ async function save(){const title=$('f-title').value.trim();if(!title){$('f-titl
  $('save').disabled=false}
 
 /* ---------- Import / Export ---------- */
+function validateVor(obj){if(!obj||!Array.isArray(obj.vorrat))return null;return obj.vorrat.filter(v=>v&&v.n).map(v=>{const ex=vorrat.find(y=>y.id===v.id)||vorrat.find(y=>norm(y.n)===norm(v.n));
+  return{id:ex?ex.id:String(v.id||uid('v')).replace(/[^\w-]/g,'').slice(0,60),n:String(v.n),mode:['level','count','always'].includes(v.mode)?v.mode:'level',lvl:v.lvl==null?3:Math.max(0,Math.min(3,+v.lvl)),cnt:v.cnt==null?undefined:+v.cnt,unit:String(v.unit||''),loc:LOCS.some(l=>l[0]===v.loc)?v.loc:guessLoc(v.n),added:ex?ex.added:Date.now()}})}
 function validate(obj){
- const list=Array.isArray(obj)?obj:obj&&Array.isArray(obj.recipes)?obj.recipes:obj&&obj.title?[obj]:null;
+ const list=Array.isArray(obj)?obj:obj&&Array.isArray(obj.recipes)?obj.recipes:obj&&obj.title?[obj]:(obj&&Array.isArray(obj.vorrat)?[]:null);
  if(!list)throw new Error('Keine Rezepte in der Datei gefunden.');
  return list.map((r,k)=>{
   if(!r||typeof r.title!=='string'||!r.title.trim())throw new Error('Rezept '+(k+1)+' hat keinen Titel.');
@@ -495,15 +615,15 @@ function validate(obj){
   return{id:String(r.id||uid('r')).replace(/[^\w-]/g,'').slice(0,60)||uid('r'),title:r.title.trim(),servings:Math.max(1,parseInt(r.servings)||4),time:String(r.time||''),
    tags:(r.tags||[]).map(t=>String(t).trim().toLowerCase()).filter(Boolean),source:String(r.source||''),ingredients:ing,
    steps:(r.steps||[]).map(String).filter(s=>s.trim()),note:String(r.note||''),created:(recipes.find(x=>x.id===r.id)||{}).created||+r.created||Date.now(),updated:Date.now()}})}
-function preview(text){try{const list=validate(JSON.parse(text));pendingImport=list;
-  const nw=list.filter(r=>!recipes.some(x=>x.id===r.id)).length;
-  $('impPrev').innerHTML='<b>'+list.length+' Rezept'+(list.length>1?'e':'')+'</b> gefunden: '+nw+' neu, '+(list.length-nw)+' werden aktualisiert.<ul>'+list.map(r=>'<li>'+esc(r.title)+(recipes.some(x=>x.id===r.id)?' <span class="muted">(Update)</span>':'')+'</li>').join('')+'</ul><button class="mb pri" id="impGo">Jetzt importieren</button>'}
+function preview(text){try{const obj=JSON.parse(text),list=validate(obj);pendingImport=list;pendingVorrat=validateVor(obj);
+  const nw=list.filter(r=>!recipes.some(x=>x.id===r.id)).length,pv=pendingVorrat;
+  $('impPrev').innerHTML=(list.length?'<b>'+list.length+' Rezept'+(list.length>1?'e':'')+'</b> gefunden: '+nw+' neu, '+(list.length-nw)+' werden aktualisiert.<ul>'+list.map(r=>'<li>'+esc(r.title)+(recipes.some(x=>x.id===r.id)?' <span class="muted">(Update)</span>':'')+'</li>').join('')+'</ul>':'')+(pv&&pv.length?'<p><b>'+pv.length+' Vorräte</b> gefunden ('+pv.filter(v=>!vorrat.some(y=>y.id===v.id)).length+' neu).</p>':'')+'<button class="mb pri" id="impGo">Jetzt importieren</button>'}
  catch(e){pendingImport=null;$('impPrev').innerHTML='<p style="color:var(--acc)">Import nicht möglich: '+esc(e.message||'Ungültiges Format')+'</p>'}
  $('impPrev').hidden=false}
 async function doImport(){if(!pendingImport)return;const b=$('impGo');b.disabled=true;
- try{await putRecipes(pendingImport);toast(pendingImport.length+' Rezepte importiert');pendingImport=null;$('impPrev').hidden=true;$('impText').value='';$('m').hidden=true;render()}
+ try{if(pendingImport.length)await putRecipes(pendingImport);if(pendingVorrat&&pendingVorrat.length)await putVor(pendingVorrat);toast((pendingImport.length?pendingImport.length+' Rezepte':'')+(pendingVorrat&&pendingVorrat.length?(pendingImport.length?' und ':'')+pendingVorrat.length+' Vorräte':'')+' importiert');pendingImport=null;pendingVorrat=null;renderVorrat();$('impPrev').hidden=true;$('impText').value='';$('m').hidden=true;render()}
  catch(e){$('impPrev').insertAdjacentHTML('beforeend','<p style="color:var(--acc)">Import fehlgeschlagen: '+esc(em(e))+'</p>');b.disabled=false}}
-function doExport(){const data=JSON.stringify({format:'meine-rezepte',version:1,exported:new Date().toISOString(),recipes},null,1);
+function doExport(){const data=JSON.stringify({format:'meine-rezepte',version:1,exported:new Date().toISOString(),recipes,vorrat},null,1);
  const d=new Date(),name='rezepte-'+d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')+'.json';
  const file=new File([data],name,{type:'application/json'});
  if(navigator.canShare&&navigator.canShare({files:[file]})){navigator.share({files:[file],title:name}).catch(()=>{});return}
@@ -540,7 +660,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden){renderTim
 function timerSheet(sec,lab){const min=Math.max(1,Math.round(sec/60));
  $('sheetIn').innerHTML='<h3>⏱ Timer</h3><label for="tLab">Wofür?</label><input id="tLab" class="lab" value="'+esc(lab.replace(/^… /,''))+'">'+
   '<label for="tMin">Minuten</label><div class="tset"><button type="button" id="tM">−</button><input id="tMin" type="number" inputmode="numeric" min="1" value="'+min+'"><button type="button" id="tP">+</button></div>'+
-  '<button class="opt pri" id="tApp">In der App starten</button><button class="opt" id="tPhone">📱 Handy-Timer stellen</button><button class="opt" id="tCancel" style="text-align:center;margin-top:16px">Abbrechen</button>'+
+  '<button class="opt pri" id="tApp">In der App starten</button>'+(isAndroid?'<p class="muted" style="font-size:14px;margin:12px 0 0">📱 Handy-Timer auf Android: einfach <b>„Hey Google, Timer '+min+' Minuten“</b> sagen.</p><button id="tPhone" hidden></button>':'<button class="opt" id="tPhone">📱 Handy-Timer stellen</button>')+'<button class="opt" id="tCancel" style="text-align:center;margin-top:16px">Abbrechen</button>'+
   (isIOS?'<p class="muted" style="font-size:13px;margin:10px 0 0">Für den Handy-Timer brauchst du einmalig den Kurzbefehl „Rezept-Timer“ (siehe Anleitung).</p>':'');
  $('sheet').hidden=false;$('sheet').onclick=e=>{if(e.target===$('sheet'))$('sheet').hidden=true};
  const v=()=>Math.max(1,parseInt($('tMin').value)||1);
@@ -557,6 +677,16 @@ renderTimers();
 
 /* ---------- Ereignisse ---------- */
 function tab(t){for(const [v,b,k] of [['vRec','tRec','rec'],['vPlan','tPlan','plan'],['vShop','tShop','shop']]){$(v).hidden=t!==k;$(b).classList.toggle('on',t===k)}if(t==='plan')renderPlan();scrollTo(0,0)}
+$('segList').onclick=()=>shopMode('list');$('segVor').onclick=()=>shopMode('vor');
+$('vsort').value=vorSort;$('vsort').onchange=e=>{vorSort=e.target.value;try{localStorage.setItem('mr_vsort',vorSort)}catch(err){}renderVorrat()};
+$('vlocs').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;vorLoc=b.dataset.loc;renderVorrat()});
+$('vaddf').addEventListener('submit',async e=>{e.preventDefault();const t=$('vaddi').value.trim();if(!t)return;const x=newVor(t);if(vorLoc)x.loc=vorLoc;
+ try{await putVor([x]);$('vaddi').value='';renderVorrat();toast('Im Vorrat: '+x.n+' ('+locName(x.loc)+')')}catch(err){toast('Nicht gespeichert: '+em(err))}});
+$('vlist').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.ve){vorEdit(vorrat.find(v=>v.id===b.dataset.ve));return}
+ let v,y;if(b.dataset.vl){v=vorrat.find(x=>x.id===b.dataset.vl);y={...v,lvl:+b.dataset.k}}else if(b.dataset.vc){v=vorrat.find(x=>x.id===b.dataset.vc);y={...v,cnt:Math.max(0,(v.cnt||0)+(+b.dataset.d))};if(+b.dataset.d>0)y.added=Date.now()}else return;
+ try{await putVor([y]);renderVorrat();if(!vorHas(y)&&vorHas(v))vorEmptyAsk(y)}catch(err){toast('Nicht gespeichert: '+em(err))}});
+$('cookedBtn').onclick=cookedSheet;
 $('tRec').onclick=()=>tab('rec');$('tShop').onclick=()=>tab('shop');$('tPlan').onclick=()=>tab('plan');
 $('planBtn').onclick=()=>{const r=cur,s0=serv;sheet('„'+r.title+'“ planen für …',async k=>{
  try{await putPlan([{id:uid('p'),d:k||null,r:r.id,s:s0,t:Date.now()}]);renderPlan();toast('Eingeplant: '+dayName(k))}catch(e){toast('Nicht gespeichert: '+em(e))}})};
@@ -586,7 +716,7 @@ $('del').onclick=()=>{$('conf').hidden=false};
 $('delno').onclick=()=>{$('conf').hidden=true};
 $('delyes').onclick=async()=>{try{const {error}=await sb.from('recipes').delete().eq('id',editing.id);if(error)throw error;recipes=recipes.filter(x=>x.id!==editing.id);lsSet(CACHE_R,recipes);$('e').hidden=true;$('d').hidden=true;cur=null;render()}catch(e){toast('Löschen fehlgeschlagen')}};
 $('shop').addEventListener('change',async e=>{const id=e.target.dataset.id;if(!id)return;const x=shop.find(y=>y.id===id);if(!x)return;
- try{await putShop([{...x,done:e.target.checked,t:Date.now()}]);renderShop()}catch(err){e.target.checked=!e.target.checked;toast('Nicht gespeichert – online?')}});
+ try{await putShop([{...x,done:e.target.checked,t:Date.now()}]);renderShop();if(e.target.checked)boughtToVorrat(x).catch(()=>{})}catch(err){e.target.checked=!e.target.checked;toast('Nicht gespeichert – online?')}});
 $('shop').addEventListener('click',async e=>{if(e.target.closest('button.x')){}else{const tc=e.target.closest('[data-cat]');if(tc){const x=shop.find(y=>y.id===tc.dataset.cat);if(x)catSheet(x);return}}const id=e.target.dataset?.del;if(!id)return;try{await delShop([id]);renderShop()}catch(err){toast('Nicht gelöscht – online?')}});
 $('addf').addEventListener('submit',async e=>{e.preventDefault();const v=$('addi').value.trim();if(!v)return;const p=parseIng(v);
  try{await putShop([{id:uid('s'),key:norm(p.n)+'|'+p.u.toLowerCase(),n:p.n||v,a:p.a,u:p.u,src:[],done:false,t:Date.now()}]);$('addi').value='';renderShop()}catch(err){toast('Nicht gespeichert – online?')}});
@@ -604,14 +734,14 @@ $('impParse').onclick=()=>preview($('impText').value);
 $('impPrev').addEventListener('click',e=>{if(e.target.id==='impGo')doImport()});
 $('expBtn').onclick=doExport;
 $('refresh').onclick=async()=>{try{await loadAll();toast('Aktualisiert')}catch(e){toast('Keine Verbindung')}};
-$('logout').onclick=async()=>{await sb.auth.signOut();try{localStorage.removeItem(CACHE_R);localStorage.removeItem(CACHE_S);localStorage.removeItem(CACHE_P)}catch(e){}location.reload()};
+$('logout').onclick=async()=>{await sb.auth.signOut();try{localStorage.removeItem(CACHE_R);localStorage.removeItem(CACHE_S);localStorage.removeItem(CACHE_P);localStorage.removeItem(CACHE_V)}catch(e){}location.reload()};
 $('lform').addEventListener('submit',async e=>{e.preventDefault();$('lerr').textContent='';
  const {error}=await sb.auth.signInWithPassword({email:$('lmail').value.trim(),password:$('lpw').value});
  if(error){$('lerr').textContent='Anmeldung fehlgeschlagen: '+error.message;return}start()});
 
 /* ---------- Start ---------- */
 async function start(){$('login').hidden=true;$('app').hidden=false;
- recipes=lsGet(CACHE_R)||[];catMap=lsGet('mr_cats')||{};shop=lsGet(CACHE_S)||[];plan=lsGet(CACHE_P)||[];render();renderShop();renderPlan();
+ recipes=lsGet(CACHE_R)||[];catMap=lsGet('mr_cats')||{};shop=lsGet(CACHE_S)||[];plan=lsGet(CACHE_P)||[];vorrat=lsGet(CACHE_V)||[];render();renderShop();renderPlan();
  if(recipes.length)$('sync').textContent='Wird aktualisiert …';
  try{await loadAll()}catch(e){$('sync').textContent=(recipes.length?'Offline – zeige gespeicherte Rezepte. ':'Fehler beim Laden: ')+em(e)}}
 (async()=>{
@@ -624,6 +754,7 @@ async function start(){$('login').hidden=true;$('app').hidden=false;
  const {data}=await sb.auth.getSession();
  if(data.session)start();else $('login').hidden=false})();
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&sb&&!$('app').hidden&&$('e').hidden)loadAll().catch(()=>{})});
+if(/\/test\//.test(location.pathname)){document.querySelectorAll('header h1').forEach(h=>h.insertAdjacentHTML('beforeend','<span class="testb">TEST</span>'));document.title='Rezepte (Test)';const m=document.querySelector('meta[name=apple-mobile-web-app-title]');if(m)m.content='Rezepte Test'}
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
 </script>
