@@ -118,6 +118,8 @@ h3.cat:first-child{margin-top:4px}
 .si{padding:9px 4px}
 .si .x{flex:none;min-height:36px;width:36px;padding:0;border:0;background:none;color:var(--mut);font-size:20px}
 .si.done .t{text-decoration:line-through;color:var(--mut)}
+.si.del .t{color:var(--mut);cursor:default}
+.si .undo{flex:none;min-height:36px;padding:0 12px;font-size:14px}
 .sh2{font-size:14px;color:var(--mut);margin:22px 0 4px;font-family:Inter,sans-serif;font-weight:600}
 .shacts{display:flex;flex-wrap:wrap;gap:8px;margin-top:22px}
 </style>
@@ -323,7 +325,7 @@ label small{font-weight:400;color:var(--mut);display:block}
 {
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let plan=[],planErr=null,sb=null,recipes=[],shop=[],tag=null,cur=null,serv=4,editing=null,selMode=false,pendingImport=null;
+let plan=[],planErr=null,sb=null,recipes=[],shop=[],trash=[],tag=null,cur=null,serv=4,editing=null,selMode=false,pendingImport=null;
 const CACHE_R='mr_recipes',CACHE_S='mr_shop',CACHE_P='mr_plan';
 const lsGet=k=>{try{return JSON.parse(localStorage.getItem(k)||'null')}catch(e){return null}};
 const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
@@ -370,8 +372,8 @@ function stepHtml(t,f,k){const plain=t.replace(/\[([^\]]+)\]/g,'$1');
 async function loadAll(){
  const [r,s]=await Promise.all([sb.from('recipes').select('id,data'),sb.from('shopping').select('id,data')]);
  if(r.error||s.error)throw (r.error||s.error);
- recipes=r.data.map(x=>({...x.data,id:x.id}));const cm=s.data.find(x=>x.id==='_cats');catMap=cm?cm.data.map||{}:{};lsSet('mr_cats',catMap);shop=s.data.filter(x=>x.id!=='_cats').map(x=>({...x.data,id:x.id}));
- lsSet(CACHE_R,recipes);lsSet(CACHE_S,shop);$('sync').textContent='';render();renderShop();
+ recipes=r.data.map(x=>({...x.data,id:x.id}));const cm=s.data.find(x=>x.id==='_cats');catMap=cm?cm.data.map||{}:{};lsSet('mr_cats',catMap);const all=s.data.filter(x=>x.id!=='_cats').map(x=>({...x.data,id:x.id}));shop=all.filter(x=>!x.del);trash=all.filter(x=>x.del);
+ lsSet(CACHE_R,recipes);lsSet(CACHE_S,shop);lsSet('mr_trash',trash);purgeTrash();$('sync').textContent='';render();renderShop();
  const p=await sb.from('plan').select('id,data');if(p.error){planErr=p.error}else{planErr=null;plan=p.data.map(x=>({...x.data,id:x.id}));lsSet(CACHE_P,plan)}renderPlan();if(!planErr)cleanupPlan()}
 async function putPlan(list){const {error}=await sb.from('plan').upsert(list.map(x=>({id:x.id,data:x,updated_at:new Date().toISOString()})));if(error)throw error;
  for(const x of list){const i=plan.findIndex(y=>y.id===x.id);if(i>=0)plan[i]=x;else plan.push(x)}lsSet(CACHE_P,plan)}
@@ -380,6 +382,15 @@ async function putRecipes(list){const {error}=await sb.from('recipes').upsert(li
  for(const r of list){const i=recipes.findIndex(x=>x.id===r.id);if(i>=0)recipes[i]=r;else recipes.push(r)}lsSet(CACHE_R,recipes)}
 async function putShop(list){const {error}=await sb.from('shopping').upsert(list.map(x=>({id:x.id,data:x,updated_at:new Date().toISOString()})));if(error)throw error;
  for(const x of list){const i=shop.findIndex(y=>y.id===x.id);if(i>=0)shop[i]=x;else shop.push(x)}lsSet(CACHE_S,shop)}
+/* Zuletzt gelöscht: Einträge bleiben 2 Std. mit del-Zeitstempel in der Tabelle */
+const TRASH_MS=2*3600e3;
+async function trashShop(x){const t={...x,del:Date.now()};const {error}=await sb.from('shopping').upsert([{id:t.id,data:t,updated_at:new Date().toISOString()}]);if(error)throw error;
+ shop=shop.filter(y=>y.id!==x.id);trash=[...trash.filter(y=>y.id!==x.id),t];lsSet(CACHE_S,shop);lsSet('mr_trash',trash)}
+async function restoreShop(id){const x=trash.find(y=>y.id===id);if(!x)return;const n={...x,done:false,t:Date.now()};delete n.del;
+ await putShop([n]);trash=trash.filter(y=>y.id!==id);lsSet('mr_trash',trash)}
+async function purgeTrash(){const old=trash.filter(x=>Date.now()-x.del>TRASH_MS).map(x=>x.id);if(!old.length||!sb)return;
+ try{const {error}=await sb.from('shopping').delete().in('id',old);if(error)throw error;trash=trash.filter(x=>!old.includes(x.id));lsSet('mr_trash',trash);renderShop()}catch(e){}}
+setInterval(()=>{if(trash.length&&!$('vShop').hidden){purgeTrash();renderShop()}},60000);
 async function delShop(ids){if(!ids.length)return;const {error}=await sb.from('shopping').delete().in('id',ids);if(error)throw error;shop=shop.filter(x=>!ids.includes(x.id));lsSet(CACHE_S,shop)}
 
 /* ---------- Rezeptliste ---------- */
@@ -450,7 +461,7 @@ function delSheet(x){const S=x.src;
   S.map((s,k)=>'<button class="opt" data-k="'+k+'">Nur '+(s.r?'für „'+esc(s.t)+'“':esc(s.c||'manuell hinzugefügt'))+(s.a?' <span class="muted">('+esc(s.a)+')</span>':'')+'</button>').join('')+
   '<button class="opt" data-k="all">Ganz entfernen'+(x.a!=null?' <span class="muted">('+esc(amtTxt(x.a,x.u))+')</span>':'')+'</button><button class="opt" data-k="x" style="text-align:center;margin-top:16px">Abbrechen</button>';
  $('sheet').hidden=false;$('sheet').onclick=async e=>{const b=e.target.closest('.opt');if(!b&&e.target!==$('sheet'))return;$('sheet').hidden=true;if(!b||b.dataset.k==='x')return;
-  try{const n=b.dataset.k==='all'?null:removeSrc(x,[+b.dataset.k]);if(n)await putShop([n]);else await delShop([x.id]);renderShop()}catch(err){toast('Nicht gespeichert: '+em(err))}}}
+  try{const n=b.dataset.k==='all'?null:removeSrc(x,[+b.dataset.k]);if(n)await putShop([n]);else{await trashShop(x);toast('Unter „Zuletzt gelöscht“ wiederherstellbar')}renderShop()}catch(err){toast('Nicht gespeichert: '+em(err))}}}
 const norm=s=>String(s).toLowerCase().replace(/\s*[–-]\s*(döner|salat|soße|sauce|teig|dressing)$/,'').replace(/\s*\(.*?\)\s*/g,' ').trim();
 
 /* ---------- Wochenplan ---------- */
@@ -518,6 +529,8 @@ function catSheet(x){$('sheetIn').innerHTML='<h3>Kategorie für „'+esc(x.n)+'�
 
 /* ---------- Einkaufsliste ---------- */
 function renderShop(){
+ const tr=trash.filter(x=>Date.now()-x.del<=TRASH_MS).sort((a,b)=>b.del-a.del);
+ const minAgo=t=>{const m=Math.round((Date.now()-t)/6e4);return m<1?'gerade eben':m<60?'vor '+m+' Min.':'vor '+Math.floor(m/60)+' Std. '+(m%60)+' Min.'};
  const open=shop.filter(x=>!x.done).sort((a,b)=>a.t-b.t),done=shop.filter(x=>x.done).sort((a,b)=>a.t-b.t);
  const row=x=>{const multi=(x.src||[]).length>1;
   const short=(t,n)=>{if(t.length<=n)return t;const c=t.slice(0,n+1),i=c.lastIndexOf(' ');return (i>8?c.slice(0,i):t.slice(0,n)).replace(/[\s,–-]+$/,'')+'…'};
@@ -525,7 +538,7 @@ function renderShop(){
   const src=[recs.length?'aus '+recs.map(s=>lbl(s,multi?18:34)).join(', '):'',...oth.map(s=>lbl(s,multi?22:40))].filter(Boolean).join(' · ');
   return '<div class="si'+(x.done?' done':'')+'"><input type="checkbox" data-id="'+esc(x.id)+'"'+(x.done?' checked':'')+' aria-label="'+esc(x.n)+'"><div class="t" data-cat="'+esc(x.id)+'"><span class="am">'+esc(amtTxt(x.a,x.u))+'</span> '+esc(x.n)+(src?'<div class="src">'+esc(src)+'</div>':'')+'</div><button class="x" data-del="'+esc(x.id)+'" aria-label="Entfernen">×</button></div>'};
  const groups=CATS.map(c=>[c,open.filter(x=>catOf(x)===c)]).filter(g=>g[1].length);
- $('shop').innerHTML=(open.length?groups.map(([c,l])=>'<h3 class="cat">'+esc(c)+'</h3>'+l.map(row).join('')).join(''):'<div class="empty"><b>Die Liste ist leer.</b><br>Öffne ein Rezept und tippe bei den Zutaten auf „🛒 Auf Liste“, oder trag oben etwas ein.</div>')+(done.length?'<h3 class="sh2">Erledigt</h3>'+done.map(row).join(''):'');
+ $('shop').innerHTML=(open.length?groups.map(([c,l])=>'<h3 class="cat">'+esc(c)+'</h3>'+l.map(row).join('')).join(''):'<div class="empty"><b>Die Liste ist leer.</b><br>Öffne ein Rezept und tippe bei den Zutaten auf „🛒 Auf Liste“, oder trag oben etwas ein.</div>')+(done.length?'<h3 class="sh2">Erledigt</h3>'+done.map(row).join(''):'')+(tr.length?'<h3 class="sh2">Zuletzt gelöscht <span style="font-weight:400">· wird nach 2 Std. entfernt</span></h3>'+tr.map(x=>'<div class="si del"><div class="t"><span class="am">'+esc(amtTxt(x.a,x.u))+'</span> '+esc(x.n)+'<div class="src">gelöscht '+esc(minAgo(x.del))+'</div></div><button class="undo" data-undo="'+esc(x.id)+'">↩ Zurück</button></div>').join(''):'');
  const n=open.length;$('shopN').hidden=!n;$('shopN').textContent=n}
 function shopText(){const o=shop.filter(x=>!x.done);return CATS.map(c=>{const l=o.filter(x=>catOf(x)===c);return l.length?c+':\n'+l.map(x=>'• '+[amtTxt(x.a,x.u),x.n].filter(Boolean).join(' ')).join('\n'):''}).filter(Boolean).join('\n\n')}
 
@@ -720,7 +733,8 @@ $('delno').onclick=()=>{$('conf').hidden=true};
 $('delyes').onclick=async()=>{try{const {error}=await sb.from('recipes').delete().eq('id',editing.id);if(error)throw error;recipes=recipes.filter(x=>x.id!==editing.id);lsSet(CACHE_R,recipes);$('e').hidden=true;$('d').hidden=true;cur=null;render()}catch(e){toast('Löschen fehlgeschlagen')}};
 $('shop').addEventListener('change',async e=>{const id=e.target.dataset.id;if(!id)return;const x=shop.find(y=>y.id===id);if(!x)return;
  try{await putShop([{...x,done:e.target.checked,t:Date.now()}]);renderShop()}catch(err){e.target.checked=!e.target.checked;toast('Nicht gespeichert – online?')}});
-$('shop').addEventListener('click',async e=>{if(e.target.closest('button.x')){}else{const tc=e.target.closest('[data-cat]');if(tc){const x=shop.find(y=>y.id===tc.dataset.cat);if(x)catSheet(x);return}}const id=e.target.dataset?.del;if(!id)return;const x=shop.find(y=>y.id===id);if(x&&!x.done&&(x.src||[]).length>1){delSheet(x);return}try{await delShop([id]);renderShop()}catch(err){toast('Nicht gelöscht – online?')}});
+$('shop').addEventListener('click',async e=>{if(e.target.closest('button.x')){}else{const tc=e.target.closest('[data-cat]');if(tc){const x=shop.find(y=>y.id===tc.dataset.cat);if(x)catSheet(x);return}}const id=e.target.dataset?.del;if(!id)return;const x=shop.find(y=>y.id===id);if(x&&!x.done&&(x.src||[]).length>1){delSheet(x);return}try{await trashShop(x);renderShop();toast('„'+x.n+'“ entfernt – unten wiederherstellbar')}catch(err){toast('Nicht gelöscht – online?')}});
+$('shop').addEventListener('click',async e=>{const b=e.target.closest('[data-undo]');if(!b)return;try{await restoreShop(b.dataset.undo);renderShop();toast('Wieder auf der Liste')}catch(err){toast('Nicht gespeichert – online?')}});
 $('addf').addEventListener('submit',async e=>{e.preventDefault();const v=$('addi').value.trim();if(!v)return;const p=parseIng(v),c=$('addn').value.trim();
  const key=norm(p.n||v)+'|'+p.u.toLowerCase(),s={m:1,c,a:amtTxt(p.a,p.u),q:typeof p.a==='number'?p.a:null};
  const ex=typeof p.a==='number'&&shop.find(x=>!x.done&&x.key===key&&typeof x.a==='number');
@@ -728,7 +742,7 @@ $('addf').addEventListener('submit',async e=>{e.preventDefault();const v=$('addi
  try{await putShop([item]);$('addi').value='';$('addn').value='';renderShop();$('addi').focus()}catch(err){toast('Nicht gespeichert – online?')}});
 $('clrDone').onclick=async()=>{try{await delShop(shop.filter(x=>x.done).map(x=>x.id));renderShop()}catch(e){toast('Fehlgeschlagen')}};
 $('clrAll').onclick=async e=>{const b=e.currentTarget;if(b.dataset.c!=='1'){b.dataset.c='1';b.textContent='Wirklich leeren?';setTimeout(()=>{b.dataset.c='';b.textContent='Liste leeren'},3000);return}
- b.dataset.c='';b.textContent='Liste leeren';try{await delShop(shop.map(x=>x.id));renderShop()}catch(err){toast('Fehlgeschlagen')}};
+ b.dataset.c='';b.textContent='Liste leeren';try{await delShop(shop.map(x=>x.id));if(trash.length){await sb.from('shopping').delete().in('id',trash.map(x=>x.id));trash=[];lsSet('mr_trash',trash)}renderShop()}catch(err){toast('Fehlgeschlagen')}};
 $('copyShop').onclick=async()=>{const t=shopText();if(!t){toast('Liste ist leer');return}
  try{if(navigator.share){await navigator.share({text:t});return}}catch(e){if(e.name==='AbortError')return}
  try{await navigator.clipboard.writeText(t);toast('Liste kopiert')}catch(e){toast('Kopieren nicht möglich')}};
@@ -740,7 +754,7 @@ $('impParse').onclick=()=>preview($('impText').value);
 $('impPrev').addEventListener('click',e=>{if(e.target.id==='impGo')doImport()});
 $('expBtn').onclick=doExport;
 $('refresh').onclick=async()=>{try{await loadAll();toast('Aktualisiert')}catch(e){toast('Keine Verbindung')}};
-$('logout').onclick=async()=>{await sb.auth.signOut();try{localStorage.removeItem(CACHE_R);localStorage.removeItem(CACHE_S);localStorage.removeItem(CACHE_P)}catch(e){}location.reload()};
+$('logout').onclick=async()=>{await sb.auth.signOut();try{localStorage.removeItem(CACHE_R);localStorage.removeItem(CACHE_S);localStorage.removeItem('mr_trash');localStorage.removeItem(CACHE_P)}catch(e){}location.reload()};
 $('lform').addEventListener('submit',async e=>{e.preventDefault();$('lerr').textContent='';
  const {error}=await sb.auth.signInWithPassword({email:$('lmail').value.trim(),password:$('lpw').value});
  if(error){$('lerr').textContent='Anmeldung fehlgeschlagen: '+error.message;return}start()});
@@ -748,7 +762,7 @@ $('lform').addEventListener('submit',async e=>{e.preventDefault();$('lerr').text
 /* ---------- Start ---------- */
 async function start(){$('login').hidden=true;$('app').hidden=false;
  try{const t=sessionStorage.getItem('mr_tab');if(t&&t!=='rec')tab(t)}catch(e){}
- recipes=lsGet(CACHE_R)||[];catMap=lsGet('mr_cats')||{};shop=lsGet(CACHE_S)||[];plan=lsGet(CACHE_P)||[];render();renderShop();renderPlan();
+ recipes=lsGet(CACHE_R)||[];catMap=lsGet('mr_cats')||{};shop=lsGet(CACHE_S)||[];trash=lsGet('mr_trash')||[];plan=lsGet(CACHE_P)||[];render();renderShop();renderPlan();
  if(recipes.length)$('sync').textContent='Wird aktualisiert …';
  try{await loadAll()}catch(e){$('sync').textContent=(recipes.length?'Offline – zeige gespeicherte Rezepte. ':'Fehler beim Laden: ')+em(e)}}
 (async()=>{
