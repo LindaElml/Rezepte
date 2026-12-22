@@ -232,7 +232,7 @@ nav .n{display:inline-block;min-width:22px;padding:0 6px;border-radius:99px;back
   <h1 id="dt"></h1>
   <div class="muted" id="dm"></div>
   <div id="dtags"></div>
-  <button id="wakeBtn" class="wake" aria-pressed="false">🔆 Bildschirm anlassen: aus</button>
+  <div class="drow"><button id="wakeBtn" class="wake" aria-pressed="false">🔆 Bildschirm anlassen: aus</button><button id="shareBtn" class="wake">📤 Teilen</button></div>
   <div class="scale"><button id="minus" aria-label="Weniger Portionen">−</button><b id="sv"></b><span>Portionen</span><button id="plus" aria-label="Mehr Portionen">+</button><button class="rs" id="reset">Original</button></div>
   <div class="cols">
    <div><div class="ih"><h2>Zutaten</h2><button id="selStart">🛒 Auf Liste</button></div><ul id="ing"></ul></div>
@@ -319,6 +319,8 @@ label small{font-weight:400;color:var(--mut);display:block}
 <style>
 .tm{display:inline;min-height:0;padding:1px 8px;border-radius:99px;border:1px solid var(--acc);background:light-dark(#fdeeea,#3a201b);color:var(--acc);font-weight:600;font-size:15px;white-space:nowrap;cursor:pointer}
 .wake{margin-top:14px;font-size:14px;min-height:38px}
+.drow{display:flex;flex-wrap:wrap;gap:0 8px}
+.drow .wake{white-space:nowrap;padding:0 12px}
 .wake[aria-pressed=true]{background:var(--g);border-color:var(--g);color:#fff}
 #timers{position:fixed;right:12px;left:12px;bottom:calc(72px + env(safe-area-inset-bottom));z-index:12;display:flex;flex-direction:column;align-items:flex-end;gap:8px;pointer-events:none}
 .tw{pointer-events:auto;display:flex;align-items:center;gap:10px;max-width:340px;width:100%;padding:8px 8px 8px 14px;border-radius:16px;background:var(--g);color:#fff;box-shadow:0 6px 20px rgba(0,0,0,.25)}
@@ -628,6 +630,98 @@ function doExport(){const data=JSON.stringify({format:'meine-rezepte',version:1,
  const file=new File([data],name,{type:'application/json'});
  if(navigator.canShare&&navigator.canShare({files:[file]})){navigator.share({files:[file],title:name}).catch(()=>{});return}
  const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
+
+/* ---------- Rezept teilen (PDF oder Text) ---------- */
+/* Das PDF entsteht direkt hier ohne Zusatzbibliothek: geht offline und sofort, sonst blockiert das iPhone das Teilen-Menü.
+   Zeichenbreiten der PDF-Standardschriften, Zeichen 32–255 (Windows-1252), „556*10“ = zehnmal 556 */
+const PW=Object.fromEntries(Object.entries({
+H:'278*2 355 556*2 889 667 191 333*2 389 584 278 333 278*2 556*10 278*2 584*3 556 1015 667*2 722*2 667 611 778 722 278 500 667 556 833 722 778 667 778 722 667 611 722 667 944 667*2 611 278*3 469 556 333 556*2 500 556*2 278 556*2 222*2 500 222 833 556*4 333 500 278 556 500 722 500*3 334 260 334 584 350 556 350 222 556 333 1000 556*2 333 1000 667 333 1000 350 611 350*2 222*2 333*2 350 556 1000 333 1000 500 333 944 350 500 667 278 333 556*4 260 556 333 737 370 556 584 333 737 333 400 584 333*3 556 537 278 333*2 365 556 834*3 611 667*6 1000 722 667*4 278*4 722*2 778*5 584 778 722*4 667*2 611 556*6 889 500 556*4 278*4 556*7 584 611 556*4 500 556 500',
+B:'278 333 474 556*2 889 722 238 333*2 389 584 278 333 278*2 556*10 333*2 584*3 611 975 722*4 667 611 778 722 278 556 722 611 833 722 778 667 778 722 667 611 722 667 944 667*2 611 333 278 333 584 556 333 556 611 556 611 556 333 611*2 278*2 556 278 889 611*4 389 556 333 611 556 778 556*2 500 389 280 389 584 350 556 350 278 556 500 1000 556*2 333 1000 667 333 1000 350 611 350*2 278*2 500*2 350 556 1000 333 1000 556 333 944 350 500 667 278 333 556*4 280 556 333 737 370 556 584 333 737 333 400 584 333*3 611 556 278 333*2 365 556 834*3 611 722*6 1000 722 667*4 278*4 722*2 778*5 584 778 722*4 667*2 611 556*6 889 556*5 278*4 611*7 584 611*5 556 611 556',
+T:'250 333 555 500*2 1000 833 278 333*2 500 570 250 333 250 278 500*10 333*2 570*3 500 930 722 667 722*2 667 611 778*2 389 500 778 667 944 722 778 611 778 722 556 667 722*2 1000 722*2 667 333 278 333 581 500 333 500 556 444 556 444 333 500 556 278 333 556 278 833 556 500 556*2 444 389 333 556 500 722 500*2 444 394 220 394 520 350 500 350 333 500*2 1000 500*2 333 1000 556 333 1000 350 667 350*2 333*2 500*2 350 500 1000 333 1000 389 333 722 350 444 722 250 333 500*4 220 500 333 747 300 500 570 333 747 333 400 570 300*2 333 556 540 250 333 300 330 500 750*3 500 722*6 1000 722 667*4 389*4 722*2 778*5 570 778 722*5 611 556 500*6 722 444*5 278*4 500 556 500*5 570 500 556*4 500 556 500'
+}).map(([k,s])=>[k,s.split(' ').flatMap(x=>{const [w,n]=x.split('*');return Array(+(n||1)).fill(+w)})]));
+const P1252={'€':128,'‚':130,'ƒ':131,'„':132,'…':133,'†':134,'‡':135,'ˆ':136,'‰':137,'Š':138,'‹':139,'Œ':140,'Ž':142,'‘':145,'’':146,'“':147,'”':148,'•':149,'–':150,'—':151,'˜':152,'™':153,'š':154,'›':155,'œ':156,'ž':158,'Ÿ':159};
+const pCode=c=>{const n=c.codePointAt(0);return (n>=32&&n<127)||(n>=161&&n<256&&n!==173)?n:P1252[c]||0};
+// Text auf den Zeichenvorrat der Standardschriften bringen
+function pClean(s){s=String(s??'').normalize('NFC').replace(/(\d)([⅓⅔⅕⅛])/g,'$1 $2').replace(/[⅓⅔⅕⅛]/g,c=>({'⅓':'1/3','⅔':'2/3','⅕':'1/5','⅛':'1/8'}[c]))
+  .replace(/→/g,'->').replace(/[−‐‑]/g,'-').replace(/≈/g,'ca. ').replace(/ı/g,'i').replace(/ł/g,'l').replace(/[\s\u200b]+/g,' ');
+ return [...s].map(c=>pCode(c)?c:[...c.normalize('NFKD')].filter(pCode).join('')).join('').replace(/ {2,}/g,' ').trim()}
+const pWidth=(t,f,z)=>[...t].reduce((a,c)=>a+PW[f][pCode(c)-32],0)*z/1000;
+// Schritt mit umgerechneten Mengen als [{t:Text,b:fett}], gleiche Rechnung wie in der Anzeige
+function stepRuns(s,f){const el=document.createElement('i');
+ return String(s).split(/(\[[^\]]+\])/).filter(Boolean).map(p=>{if(!/^\[[^\]]+\]$/.test(p))return{t:p};el.innerHTML=qHtml(p.slice(1,-1),f);return{t:el.textContent,b:1}})}
+const portTxt=n=>n+(n===1?' Portion':' Portionen');
+function recipePdf(r,sv,withNote){
+ const f=sv/(r.servings||4),W=595,H=842,M=48,BOT=56,G='.12 .3 .23',A='.85 .25 .16',K='.09 .13 .11',MU='.36 .42 .39',pages=[];
+ const pg=n=>{while(pages.length<=n)pages.push({o:[],l:[]});return pages[n]};
+ const txt=(p,x,y,t,fo,z,c)=>{if(t)pg(p).o.push('BT /'+fo+' '+z+' Tf '+c+' rg '+x.toFixed(2)+' '+y.toFixed(2)+' Td <'+[...t].map(q=>pCode(q).toString(16).padStart(2,'0')).join('')+'> Tj ET')};
+ const line=(p,x1,x2,y,c,w)=>pg(p).o.push(c+' RG '+w+' w '+x1.toFixed(2)+' '+y.toFixed(2)+' m '+x2.toFixed(2)+' '+y.toFixed(2)+' l S');
+ // Umbruch: Wörter bestehen aus Stücken [Text, Schrift]; zu lange Wörter (Links) werden getrennt
+ const wrap=(runs,w,z,fo)=>{const words=[];let cw=null;
+  for(const u of runs){const ff=u.b?'B':fo,t=pClean('x'+u.t+'x').slice(1,-1);t.split(/( )/).forEach(s=>{if(s===' '){cw=null;return}if(!s)return;
+   let part='';for(const c of s){if(part&&pWidth(part+c,ff,z)>w){words.push([[part,ff]]);part='';cw=null}part+=c}
+   if(!cw)words.push(cw=[]);cw.push([part,ff])})}
+  const lines=[];let l=[],lw=0;const sp=pWidth(' ',fo,z);
+  for(const wd of words){const ww=wd.reduce((a,[t,ff])=>a+pWidth(t,ff,z),0);if(l.length&&lw+sp+ww>w){lines.push(l);l=[];lw=0}lw+=(l.length?sp:0)+ww;l.push(wd)}
+  if(l.length)lines.push(l);return lines};
+ const drawLine=(p,x,y,l,z,c,fo)=>{for(const wd of l){for(const [t,ff] of wd){txt(p,x,y,t,ff,z,c);x+=pWidth(t,ff,z)}x+=pWidth(' ',fo,z)}};
+ const need=(s,h)=>{if(s.y-h<BOT){s.p++;s.y=H-M;pg(s.p)}};
+ const para=(s,x,w,runs,z,lh,c,fo='H')=>{for(const l of wrap(runs,w,z,fo)){need(s,lh);s.y-=lh;drawLine(s.p,x,s.y,l,z,c,fo)}};
+ const head=(s,x,t)=>{need(s,60);s.y-=17;txt(s.p,x,s.y,t,'T',17,G);s.y-=8};
+ const top={p:0,y:H-M+4};
+ para(top,M,W-2*M,[{t:r.title}],28,31,G,'T');top.y-=4;
+ para(top,M,W-2*M,[{t:[portTxt(sv),r.time,(r.tags||[]).join(', ')].filter(Boolean).join('  ·  ')}],10.5,15,MU);
+ top.y-=12;line(top.p,M,M+56,top.y,A,2.5);top.y-=18;
+ const ings=r.ingredients||[],steps=r.steps||[],two=ings.length&&steps.length,LW=two?176:W-2*M,RX=two?M+LW+30:M,RW=W-M-RX;
+ const L={...top},R={...top};
+ if(ings.length){head(L,M,'Zutaten');
+  const aw=Math.min(76,Math.max(0,...ings.map(i=>pWidth(pClean(amtTxt(mul(i.a,f),i.u)),'B',10.5)))),ax=aw?aw+9:0;
+  for(const i of ings){const n=wrap([{t:i.n}],LW-ax,10.5,'H'),am=wrap([{t:amtTxt(mul(i.a,f),i.u),b:1}],aw||1,10.5,'H'),k=Math.max(n.length,am.length);
+   need(L,k*14+7);L.y-=3;for(let q=0;q<k;q++){L.y-=14;if(am[q])drawLine(L.p,M,L.y,am[q],10.5,K,'H');if(n[q])drawLine(L.p,M+ax,L.y,n[q],10.5,K,'H')}
+   L.y-=5;line(L.p,M,M+LW,L.y,'.88 .91 .89',.6)}}
+ if(steps.length){head(R,RX,'Zubereitung');
+  steps.forEach((s,k)=>{need(R,32);R.y-=3;txt(R.p,RX,R.y-15,String(k+1),'B',11,A);para(R,RX+20,RW-20,stepRuns(s,f),11,15.5,K);R.y-=6})}
+ const e=L.p>R.p||(L.p===R.p&&L.y<R.y)?L:R;
+ if(withNote&&r.note){e.y-=20;head(e,M,'Notizen');for(const t of r.note.split('\n'))if(t.trim())para(e,M,W-2*M,[{t}],10.5,15,K)}
+ const src=r.source||'';if(src){e.y-=16;const link=/^https?:\/\//.test(src);
+  for(const l of wrap([{t:'Quelle: '+src}],W-2*M,9,'H')){need(e,13);e.y-=13;drawLine(e.p,M,e.y,l,9,MU,'H');
+   if(link)try{pg(e.p).l.push([e.y,new URL(src).href])}catch(x){}}}
+ if(pages.length>1)pages.forEach((p,i)=>{const t=pClean(r.title),s='Seite '+(i+1)+' von '+pages.length;txt(i,W-M-pWidth(s,'H',9),32,s,'H',9,MU);if(pWidth(t,'H',9)<380)txt(i,M,32,t,'H',9,MU)});
+ // Datei zusammensetzen (reines ASCII, daher sind Zeichen = Bytes)
+ const ps=t=>t.replace(/[^\x20-\x7e]/g,'').replace(/[\\()]/g,'\\$&'),obj=[],np=pages.length;
+ const u16='FEFF'+[...String(r.title)].flatMap(c=>[...Array(c.length)].map((_,i)=>c.charCodeAt(i).toString(16).padStart(4,'0'))).join('');
+ obj.push('<</Type/Catalog/Pages 2 0 R/Lang(de)>>','<</Type/Pages/Count '+np+'/Kids['+pages.map((_,i)=>(7+2*i)+' 0 R').join(' ')+']>>');
+ for(const n of ['Helvetica','Helvetica-Bold','Times-Bold'])obj.push('<</Type/Font/Subtype/Type1/BaseFont/'+n+'/Encoding/WinAnsiEncoding>>');
+ obj.push('<</Title<'+u16+'>>>');
+ pages.forEach((p,i)=>{const st=p.o.join('\n');
+  obj.push('<</Type/Page/Parent 2 0 R/MediaBox[0 0 '+W+' '+H+']/Resources<</Font<</H 3 0 R/B 4 0 R/T 5 0 R>>>>/Contents '+(8+2*i)+' 0 R'+
+   (p.l.length?'/Annots['+p.l.map(([y,u])=>'<</Type/Annot/Subtype/Link/Border[0 0 0]/Rect['+M+' '+(y-3).toFixed(1)+' '+(W-M)+' '+(y+10).toFixed(1)+']/A<</S/URI/URI('+ps(u)+')>>>>').join('')+']':'')+'>>',
+   '<</Length '+st.length+'>>\nstream\n'+st+'\nendstream')});
+ let out='%PDF-1.4\n';const off=obj.map((o,i)=>{const p=out.length;out+=(i+1)+' 0 obj\n'+o+'\nendobj\n';return p}),xr=out.length;
+ out+='xref\n0 '+(obj.length+1)+'\n0000000000 65535 f \n'+off.map(o=>String(o).padStart(10,'0')+' 00000 n \n').join('')+'trailer\n<</Size '+(obj.length+1)+'/Root 1 0 R/Info 6 0 R>>\nstartxref\n'+xr+'\n%%EOF\n';
+ const name=(String(r.title).replace(/[\\/:*?"<>|\x00-\x1f]+/g,' ').replace(/\s+/g,' ').trim().slice(0,80)||'Rezept')+'.pdf';
+ return new File([out],name,{type:'application/pdf'})}
+function recipeText(r,sv,withNote){const f=sv/(r.servings||4);
+ return [r.title+'\n'+[portTxt(sv),r.time].filter(Boolean).join(' · '),
+  (r.ingredients||[]).length?'Zutaten:\n'+r.ingredients.map(i=>'• '+ingTxt({...i,a:mul(i.a,f)})).join('\n'):'',
+  (r.steps||[]).length?'Zubereitung:\n'+r.steps.map((s,k)=>(k+1)+'. '+stepRuns(s,f).map(x=>x.t).join('')).join('\n'):'',
+  withNote&&r.note?'Notizen:\n'+r.note:'',r.source?'Quelle: '+r.source:''].filter(Boolean).join('\n\n')}
+function saveFile(file){const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=file.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),20000)}
+$('shareBtn').onclick=()=>{const r=cur,sv=serv;if(!r)return;let canPdf=false;
+ try{canPdf=!!(navigator.canShare&&navigator.canShare({files:[new File(['x'],'x.pdf',{type:'application/pdf'})]}))}catch(e){}
+ $('sheetIn').innerHTML='<h3>„'+esc(r.title)+'“ teilen</h3><p class="muted" style="margin:0 0 4px;font-size:14px">Mit den Mengen für '+portTxt(sv)+', wie gerade eingestellt.</p>'+
+  (r.note?'<label style="display:flex;gap:10px;align-items:center;font-weight:400;margin:12px 0"><input type="checkbox" id="shNote" checked style="width:22px;height:22px;accent-color:var(--g);flex:none">Notizen mitgeben</label>':'')+
+  (canPdf?'<button class="opt pri" data-k="pdf">📄 Als PDF teilen</button>':'')+
+  (canPdf&&isIOS?'':'<button class="opt'+(canPdf?'':' pri')+'" data-k="save">⬇️ PDF speichern</button>')+
+  '<button class="opt" data-k="text">💬 '+(navigator.share?'Als Text teilen':'Als Text kopieren')+'</button><button class="opt" data-k="x" style="text-align:center;margin-top:16px">Abbrechen</button>';
+ $('sheet').hidden=false;$('sheet').onclick=async e=>{const b=e.target.closest('.opt');if(!b&&e.target!==$('sheet'))return;
+  const k=b?b.dataset.k:'x',note=!$('shNote')||$('shNote').checked;$('sheet').hidden=true;if(k==='x')return;
+  if(k==='text'){const t=recipeText(r,sv,note);
+   if(navigator.share)try{await navigator.share({text:t});return}catch(err){if(err.name==='AbortError')return}
+   try{await navigator.clipboard.writeText(t);toast('Rezept als Text kopiert')}catch(err){toast('Kopieren nicht möglich')}return}
+  let file;try{file=recipePdf(r,sv,note)}catch(err){toast('PDF konnte nicht erstellt werden: '+em(err));return}
+  if(k==='pdf')try{await navigator.share({files:[file]});return}catch(err){if(err.name==='AbortError')return}
+  saveFile(file);toast('PDF gespeichert: '+file.name)}};
+
 
 /* ---------- Anleitung für andere KIs ---------- */
 function aiPrompt(){const tags=allTags();
